@@ -16,7 +16,7 @@ header div{font-size:13px;opacity:.85}
 main{padding:12px}
 section[hidden]{display:none}
 .card{background:#fff;border-radius:12px;padding:12px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
-.card h2{font-size:16px;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.card h2{font-size:16px;margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .card h3{font-size:14px;margin:10px 0 6px;color:#1e3a8a}
 .muted{color:#64748b;font-size:13px}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
@@ -26,18 +26,18 @@ section[hidden]{display:none}
 .tag{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;font-weight:700;color:#fff}
 .r{background:#0ea5e9}.l{background:#10b981}.s{background:#ef4444}.c{background:#f97316}.o{background:#8b5cf6}.x{background:#94a3b8}
 .step{display:flex;gap:10px;padding:8px 0;border-top:1px solid #f1f5f9;align-items:flex-start}
-.step input{width:22px;height:22px;flex:0 0 22px;margin-top:1px;accent-color:#1e3a8a}
+.step input[type=checkbox]{width:22px;height:22px;flex:0 0 22px;margin-top:1px;accent-color:#1e3a8a}
 .step .t{flex:0 0 44px;font-weight:700;font-size:13px;color:#1e3a8a;padding-top:2px}
 .step.done .txt{color:#94a3b8;text-decoration:line-through}
 .kw{display:flex;align-items:center;flex-wrap:wrap;gap:6px;background:#eff6ff;border-radius:8px;padding:7px 10px;font-size:14px;margin-bottom:4px}
-.kw b{background:#1e3a8a;color:#fff;padding:1px 8px;border-radius:6px}
-.prompt{background:#f8fafc;border:1px dashed #94a3b8;border-radius:8px;padding:8px;font-size:12.5px;white-space:pre-wrap;max-height:130px;overflow:auto;margin-top:6px;color:#334155}
 .row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
 button,.btn{font:inherit;font-size:14px;font-weight:600;border:0;border-radius:9px;padding:9px 14px;background:#1e3a8a;color:#fff;text-decoration:none;display:inline-block;text-align:center}
 button.ghost,.btn.ghost{background:#e2e8f0;color:#1f2937}
 button.ok{background:#16a34a}button.no{background:#e2e8f0;color:#b91c1c}
 button.sm{padding:5px 10px;font-size:13px}
 button.danger{background:#fee2e2;color:#b91c1c}
+button.mk{background:#f1f5f9;color:#1f2937;padding:4px 8px}
+button.mk.on{outline:2px solid #1e3a8a;background:#fff}
 input[type=text],input[type=search],textarea,select{font:inherit;font-size:16px;width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#fff;margin-top:6px}
 textarea{min-height:56px;resize:vertical}
 label.f{display:block;font-size:13px;color:#475569;margin-top:8px}
@@ -45,14 +45,16 @@ label.f{display:block;font-size:13px;color:#475569;margin-top:8px}
 .seg button{flex:1;background:transparent;color:#334155;padding:7px 6px;font-size:13px;white-space:nowrap}
 .seg button.on{background:#fff;color:#1e3a8a;box-shadow:0 1px 2px #0002}
 .chunk{background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 2px #0001;border-left:4px solid #94a3b8}
-.chunk.R{border-left-color:#0ea5e9}.chunk.L{border-left-color:#10b981}
+.chunk.sR{border-left-color:#ef4444}.chunk.sY{border-left-color:#eab308}.chunk.sG{border-left-color:#22c55e}
 .chunk .ct{font-weight:700;font-size:16px}
 .chunk .cf{font-size:13px;color:#475569}
 .chunk .ce{font-size:13px;color:#334155;font-style:italic;margin-top:2px}
-.chunk .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;color:#64748b}
+.chunk .meta{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;margin-top:6px;font-size:12px;color:#64748b}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.dot.R{background:#ef4444}.dot.Y{background:#eab308}.dot.G{background:#22c55e}
+.kind{font-size:11px;font-weight:700;padding:0 6px;border-radius:6px;background:#e0e7ff;color:#3730a3;margin-left:6px;vertical-align:middle}
+.kind.T{background:#fef3c7;color:#92400e}
 .hide{background:#e2e8f0;border-radius:8px;padding:10px;text-align:center;color:#475569;font-weight:600;margin:6px 0}
-.badge{font-size:12px;font-weight:700;padding:1px 8px;border-radius:10px;background:#e2e8f0;color:#334155}
-.badge.m{background:#dcfce7;color:#166534}
 .empty{text-align:center;color:#64748b;padding:24px 8px;font-size:14px}
 .tip{background:#fefce8;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:12px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
@@ -83,27 +85,6 @@ nav button.on{color:#1e3a8a}
 <input type="file" id="importFile" accept=".json,application/json" hidden>
 <script>
 "use strict";
-// ---------- Lưu trữ ----------
-const KEY = "english30-v1";
-let S = load();
-function load(){
-  try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && Array.isArray(d.chunks)) return migrate(d); }catch(e){}
-  return {chunks:[], log:{}, mistakes:[]};
-}
-// Chuyển dữ liệu cũ (đếm số lần bấm) sang dữ liệu mới (đếm số ngày dùng + lịch ôn)
-function migrate(d){
-  d = Object.assign({log:{}, mistakes:[]}, d);
-  d.chunks.forEach(c=>{
-    if(!Array.isArray(c.useDays)){ c.useDays = (c.uses>0 && c.last) ? [c.last] : []; delete c.uses; }
-    c.mastered = c.useDays.length >= 3;
-    if(!c.due){ const base = c.useDays[c.useDays.length-1] || c.date, x = new Date(base+"T00:00"); x.setDate(x.getDate()+1);
-      c.due = `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`; }
-  });
-  return d;
-}
-function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
-if(navigator.storage && navigator.storage.persist) navigator.storage.persist();
-
 // ---------- Tiện ích ----------
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -111,185 +92,262 @@ const pad = n => String(n).padStart(2,"0");
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const TODAY = () => ymd(new Date());
 function mondayOf(d){ const x = new Date(d); const k = (x.getDay()+6)%7; x.setDate(x.getDate()-k); return x; }
+function addDays(s, n){ const d = new Date(s+"T00:00"); d.setDate(d.getDate()+n); return ymd(d); }
 const DAYN = ["CN","T2","T3","T4","T5","T6","T7"];
+const dm = s => s ? `${s.slice(8)}/${s.slice(5,7)}` : "";
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove("on"),1800); }
+function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove("on"),2000); }
 async function copy(text){
   try{ await navigator.clipboard.writeText(text); }
   catch(e){ const a=document.createElement("textarea"); a.value=text; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); }
   toast("Đã copy. Mở ChatGPT và dán vào.");
 }
-function dayLog(date){ return S.log[date] || (S.log[date] = {topic:"", done:{}}); }
-function addDays(s, n){ const d = new Date(s+"T00:00"); d.setDate(d.getDate()+n); return ymd(d); }
 
-// ---------- Ghi nhớ theo ngày + lịch ôn 1 → 3 → 7 ngày ----------
-const MASTER_DAYS = 3, NEXT = [1,3,7], KEEP = 30;   // thuộc rồi: 30 ngày sau ôn lại 1 lần
-const LIMIT_INPUT = 3, LIMIT_SPEAK = 1;             // tối đa mỗi ngày
-function useChunk(c){
-  const t = TODAY(); c.useDays = c.useDays || [];
-  if(c.useDays.includes(t)){ toast("Hôm nay đã tính rồi. Dùng lại vào ngày khác nhé."); return; }
-  c.useDays.push(t); const n = c.useDays.length;
-  if(n >= MASTER_DAYS){ const was = c.mastered; c.mastered = true; c.due = addDays(t, KEEP);
-    toast(was ? `✓ Vẫn nhớ. Ôn lại sau ${KEEP} ngày` : `🎉 "${c.text}" đã thuộc (3 ngày khác nhau)`); }
-  else { c.due = addDays(t, NEXT[n]); toast(`${n}/${MASTER_DAYS} ngày · ôn lại sau ${NEXT[n]} ngày`); }
-  save();
+// ---------- Lưu trữ ----------
+const KEY = "english30-v1";
+let S = load();
+function load(){
+  try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && Array.isArray(d.chunks)) return migrate(d); }catch(e){}
+  return {chunks:[], log:{}, mistakes:[], ver:2};
 }
-function forgetChunk(c){
-  c.mastered = false; c.useDays = (c.useDays||[]).slice(-1); c.due = addDays(TODAY(), 1);
-  c.forgot = (c.forgot||0)+1; save(); toast("Ghi nhận. Chunk sẽ quay lại vào ngày mai.");
+// Dữ liệu cũ (đếm ngày dùng, chủ đề theo ngày) → dữ liệu mới (chủ đề theo tuần, Red/Yellow/Green)
+function migrate(d){
+  d = Object.assign({log:{}, mistakes:[]}, d);
+  d.chunks.forEach(c=>{
+    if(!c.week) c.week = ymd(mondayOf(new Date(c.date+"T00:00")));
+    if(!c.status){
+      const days = Array.isArray(c.useDays) ? c.useDays : ((c.uses>0 && c.last) ? [c.last] : []);
+      c.hits = days.slice();
+      c.status = c.mastered ? "G" : (days.length ? "Y" : "R");
+      c.gStage = 0;
+      delete c.useDays; delete c.uses; delete c.mastered;
+    }
+    if(!Array.isArray(c.hits)) c.hits = [];
+    if(!c.due) c.due = addDays(c.date, 1);
+  });
+  d.ver = 2;
+  return d;
 }
-const isDue = c => c.date < TODAY() && (c.due || addDays(c.date,1)) <= TODAY();
-const dueChunks = () => S.chunks.filter(isDue).sort((a,b)=>(a.due||"").localeCompare(b.due||""));
-const usedToday = c => (c.useDays||[]).includes(TODAY());
+function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+// ---------- Tuần, chủ đề, Chunk Bank ----------
+const BANK_FIRST = 5, BANK_MAX = 7;          // Day 1: 5 chunk, Day 2: tối đa 7, từ Day 3 khóa
+const GREEN_GAPS = [7, 21, 60];              // Green: ôn lại tuần +1, tuần +4, rồi ~2 tháng sau
+const ST = {R:"Red", Y:"Yellow", G:"Green"};
+const ICON = {G:"🟢", Y:"🟡", R:"🔴"};
+const dayNo = (d = new Date()) => (d.getDay()+6)%7+1;   // T2 = Day 1 ... CN = Day 7
+const thisWeek = () => ymd(mondayOf(new Date()));
+function weekLog(wk = thisWeek()){ const k = "w"+wk; return S.log[k] || (S.log[k] = {notes:"", checks:{}}); }
+function dayLog(date){ return S.log[date] || (S.log[date] = {done:{}}); }
+let revealed = new Set();
+
+const TOPICS = [
+  {n:"Work and colleagues", c:["a team meeting","asking your manager for a day off","a deadline problem","disagreeing with a colleague politely","talking about your current project","small talk at lunch"]},
+  {n:"Travel and transport", c:["a delayed flight","checking in at a hotel","asking for directions","traffic in a big city","planning a weekend trip","a problem with a booking"]},
+  {n:"Shopping and money", c:["returning a product online","bargaining at a market","unexpected bank fees","saving money","comparing two phones before buying","a wrong delivery"]},
+  {n:"Health and lifestyle", c:["visiting a doctor","healthy eating","sleep problems","starting to exercise","stress at work","explaining symptoms at a pharmacy"]},
+  {n:"Home and neighbours", c:["renting an apartment","a broken air conditioner","a noisy neighbour","calling a repair person","sharing housework","moving house"]},
+  {n:"Friends and free time", c:["changing plans with friends","weekend plans","recommending a film","coffee culture","inviting someone out","a hobby you started"]},
+  {n:"Food and eating out", c:["ordering food delivery","booking a table","a problem with your order","recommending Vietnamese food to a foreigner","cooking at home","eating out with colleagues"]},
+  {n:"Technology and social media", c:["a phone problem","using social media","working from home","online privacy","trying a new app","explaining technology to your parents"]},
+  {n:"Learning and self-improvement", c:["learning a new skill","a job interview","setting goals","an online course","giving advice to a friend","your English learning journey"]}
+];
+function suggestTopic(){
+  const used = new Set(Object.entries(S.log).filter(([k])=>k[0]==="w").map(([,v])=>v.topic));
+  const free = TOPICS.filter(t=>!used.has(t.n)), pool = free.length ? free : TOPICS;
+  return pool[Math.floor(Math.random()*pool.length)].n;
+}
+function topicName(){ const W = weekLog(); if(!W.topic){ W.topic = suggestTopic(); save(); } return W.topic; }
+function ctxOf(d = dayNo()){
+  if(d === 7) return "the whole topic, free talk";
+  const t = TOPICS.find(x=>x.n===topicName());
+  return t ? t.c[(d-1) % t.c.length] : `a different everyday situation related to ${topicName()} (situation ${d} of 6)`;
+}
+
+const bank = () => S.chunks.filter(c=>c.week===thisWeek());
+const isDue = c => c.week < thisWeek() && (c.due||"") <= TODAY();
+const dueChunks = () => S.chunks.filter(isDue).sort((a,b)=>a.due.localeCompare(b.due));
+// Chunk cũ đưa lại vào tuần này: ưu tiên Red, rồi Yellow, rồi Green đến hạn
+function recycle(n = 3){
+  const rank = {R:0, Y:1, G:2};
+  return S.chunks.filter(isDue).sort((a,b)=>rank[a.status]-rank[b.status] || a.due.localeCompare(b.due)).slice(0,n);
+}
+// Số chỗ còn lại trong Chunk Bank hôm nay
+function quota(){
+  const n = bank().length, d = dayNo();
+  const cap = d===1 ? BANK_FIRST : d===2 ? BANK_MAX : Math.max(n, BANK_FIRST);
+  return Math.max(0, cap - n);
+}
+function bankMsg(){
+  const n = bank().length, q = quota(), d = dayNo();
+  if(d===1) return q > 0 ? `Day 1: chọn ${BANK_FIRST} chunk (3–4 chức năng + 1–2 chủ đề), mỗi chunk 1 câu về chính bạn. Còn ${q} chỗ.`
+                         : `Đủ ${BANK_FIRST} chunk. Day 2 được thêm tối đa ${BANK_MAX-BANK_FIRST}.`;
+  if(q > 0) return `Còn được thêm ${q} chunk.${d===2 ? " Từ Day 3 Chunk Bank khóa lại." : ""}`;
+  return `🔒 Chunk Bank đã khóa (${n} chunk). Từ giờ chỉ luyện lại trong bối cảnh mới.`;
+}
+
+// 🟢 tự bật ra không cần gợi ý · 🟡 cần gợi ý / chậm · 🔴 không nhớ
+function mark(c, lv){
+  const t = TODAY();
+  if(lv === "G"){
+    if(c.status === "G"){
+      if(c.lastMark === t && c.lastLv === "G"){ toast("Hôm nay đã tính rồi."); return; }
+      c.gStage = Math.min((c.gStage||0)+1, GREEN_GAPS.length-1);
+      c.due = addDays(t, GREEN_GAPS[c.gStage]);
+      toast(`🟢 Vẫn nhớ. Ôn lại sau ${GREEN_GAPS[c.gStage]} ngày`);
+    } else {
+      if(!c.hits.includes(t)) c.hits.push(t);
+      if(c.hits.length >= 2){ c.status = "G"; c.gStage = 0; c.due = addDays(t, GREEN_GAPS[0]);
+        toast(`🟢 "${c.text}" lên Green. Ôn lại sau 1 tuần`); }
+      else { c.status = "Y"; c.due = addDays(t, 1); toast("Tự bật ra 1/2 buổi. Thêm 1 buổi khác nữa là Green"); }
+    }
+  } else if(lv === "Y"){
+    c.status = "Y"; c.gStage = 0; c.due = addDays(t, 1); toast("🟡 Ghi nhận. Ôn lại ngày mai");
+  } else {
+    c.status = "R"; c.hits = []; c.gStage = 0; c.due = addDays(t, 1); c.forgot = (c.forgot||0)+1; toast("🔴 Ghi nhận. Ôn lại ngày mai");
+  }
+  c.lastMark = t; c.lastLv = lv; save();
+}
 
 // ---------- Lỗi sai ----------
 const activeMistakes = () => (S.mistakes||[]).filter(m=>!m.fixed).sort((a,b)=>b.date.localeCompare(a.date));
 
 // ---------- Nội dung bài học ----------
-const TOPICS = ["working from home","a delayed flight","online shopping and returns","changing plans with friends","renting an apartment","visiting a doctor","ordering food delivery","a job interview","traffic in big cities","weekend plans","learning a new skill","dealing with a broken air conditioner","bank fees","a team deadline at work","booking a hotel","healthy eating","using social media","travelling in Vietnam","coffee culture","saving money"];
-
-const todayChunks = () => S.chunks.filter(c => c.date === TODAY());
-// Tuần này: chunks chưa thuộc học trong tuần + chunks cũ đang đến hạn
-const weekChunks = () => { const m = ymd(mondayOf(new Date())); return S.chunks.filter(c => !c.mastered && (c.date >= m || isDue(c))); };
-const list = arr => arr.length ? arr.map(c=>`"${c.text}"`).join(", ") : "";
-const CHUNK_FORMAT = `Format each chunk on one line exactly like this:
-chunk | function (in Vietnamese) | a new example sentence
-No numbering, no extra text.`;
+const list = arr => arr.map(c=>`"${c.text}"`).join(", ");
+const bankList = () => list(bank()) || "(none yet)";
+const oldLine = () => { const r = recycle(); return r.length ? `Also recycle these older chunks: ${list(r)}.` : ""; };
+const FEEDBACK = () => `Feedback only at the end, never interrupt me. Use this format, short:
+Flow / Connection / Chunk reuse (list exactly which of these I used by myself, without prompts: ${bankList()}) / Naturalness.
+Then at most 2 corrections, each with a more natural version.`;
+const CHUNK_FORMAT = `Format each chunk on one line exactly like this, no numbering:
+chunk | function (in Vietnamese) | example sentence | F or T`;
 
 const P = {
-  readText: t => `Give me a B2-level reading text (about 350 words) about: ${t}.
-Don't ask questions yet. When I say "done", ask me 1 main-idea question, 2 detail questions and 1 inference question, one at a time. Check each answer briefly.`,
-  listenText: t => `Write a natural 2-minute dialogue (B2, about 250 words) about: ${t}.
-I will use "Read aloud" to listen without reading. When I say "done", ask me 1 main-idea question, 2 detail questions and 1 inference question, one at a time. Check each answer briefly.`,
-  chunks: () => `From this text, suggest 6–8 reusable chunks that are useful for everyday speaking.
+  pick: () => `From the text above, suggest 8 reusable chunks for everyday speaking. Mark each one F (functional, works in any topic, e.g. "The thing is...", "I'd rather... than...") or T (specific to "${topicName()}"). Prefer F: I will keep 3-4 F and 1-2 T.
 ${CHUNK_FORMAT}`,
-  retell: () => `I will now retell the text in 30–60 seconds. Score my retell on:
-(1) main idea, (2) two supporting points, (3) whether I used at least 2 of these chunks correctly: ${list(todayChunks()) || "the chunks above"}, (4) at most 2 language corrections with a more natural version. Keep it short.`,
-  roleplay: t => `Roleplay with me. Create a realistic situation in Vietnam related to: ${t}.
-You are the other person; I am myself. Start with one line, then wait for my answer. Keep it going for 5 turns. Do NOT correct me during the roleplay.${todayChunks().length ? " Create chances for me to use: " + list(todayChunks()) + "." : ""}`,
-  feedback: () => `Stop the roleplay. Give me at most 3 points: 1 important mistake, 1 more natural way to say something I said, 1 useful pattern to reuse. Keep it short.`,
-  retry: () => `Let's do the same situation again with one change (choose one): the other person disagrees / I need to be more polite / my first choice is not available. Start again with one line.`,
-  convo: t => `Ask me one open question about: ${t}. After each answer, ask one follow-up question (5 in total). Do not correct me until the end. Then give me at most 3 corrections with more natural versions.`,
-  convoRetry: () => `Which of my answers was the weakest? Ask me that question again so I can retry it.`,
-  review: () => `Here are chunks I'm still learning: ${list(weekChunks()) || "(none yet)"}.
-For each one, give me a short situation on a different topic and I will say one sentence using the chunk. One at a time. Correct me briefly.`,
-  freeTalk: () => `Give me a surprise everyday situation in Vietnam. Don't tell me the topic, just start roleplaying with one line. Keep going for 6 turns with no corrections.${weekChunks().length ? " Create chances for me to use: " + list(weekChunks()) + "." : ""} Then list my 3 most repeated mistakes.`,
-  realListen: () => `You are my English listening coach (target: B2 listening, B1 speaking).
-I just listened to a real audio clip (BBC/VOA) twice without reading. In my NEXT message I will paste its transcript.
-Don't write a new text and don't repeat the transcript back to me. Wait for the transcript, then work in 4 steps:
-
-STEP 1 – Comprehension. Ask me these questions in English, ONE AT A TIME, and wait for my answer before the next:
-- 1 main-idea question (What is it mainly about?)
-- 2 detail questions (numbers, reasons, examples that are clearly said)
-- 1 inference question (the speaker's opinion, attitude or purpose, not said directly)
-After each answer: say Correct / Partly / Wrong in one line, and give the short evidence from the transcript.
-
-STEP 2 – Chunks. Pick 6 natural, reusable chunks from the transcript that are useful in everyday speaking (not rare words). One per line, exactly this format, no numbering:
-chunk | function (in Vietnamese) | a new example sentence about daily life in Vietnam
-
-STEP 3 – Retell. Ask me to retell the clip in 30–60 seconds using at least 2 chunks.${dueChunks().length ? " Also encourage me to reuse these old chunks: " + list(dueChunks().slice(0,3)) + "." : ""}
-
-STEP 4 – Feedback. Score my retell: main idea ✓/✗, two supporting points ✓/✗, chunks used correctly ✓/✗. Then give at most 2 language corrections, each with a more natural version. Keep it short.
-
+  retell: () => `Weekly topic: ${topicName()}. I will retell what I read and heard this week 3 times with the same content: 90 seconds, then 60 seconds, then 45 seconds.
+Before each round say "Round N, go" and wait for me. Don't interrupt or correct between rounds.
+Try to make me use these chunks: ${bankList()}.
+After round 3: say if round 3 flowed better than round 1, then:
+${FEEDBACK()}`,
+  reflex: () => `3-second reflex drill. My chunks: ${bankList()}${recycle().length ? ", " + list(recycle()) : ""}.
+Give me 8 very short everyday situations (1 sentence each), one at a time. Mix contexts, not only "${topicName()}". Don't tell me which chunk to use.
+I must answer in about 3 seconds with one sentence using a suitable chunk. After each answer: ✓, or one line with a more natural version.
+At the end, list the chunks I never used.`,
+  realListen: () => `You are my English listening coach (target: B2 listening, B1+ speaking). Weekly topic: ${topicName()}.
+I just listened to a real audio clip (BBC/VOA) twice without reading. In my NEXT message I will paste its transcript. Don't repeat it back.
+STEP 1: Ask 1 main-idea, 2 detail and 1 inference question, ONE AT A TIME. After each answer: Correct / Partly / Wrong + short evidence.
+STEP 2: Show me any of my weekly chunks that appear (or a close variant): ${bankList()}. Do NOT give me new chunks.
+STEP 3: Ask me to retell the clip in 45-60 seconds using at least 2 weekly chunks.
+STEP 4: ${FEEDBACK()}
 Reply only "OK, paste the transcript." now.`,
-  warmup: () => `Ask me how my day was, then 2 short follow-up questions. No corrections.`,
-  sunday: () => `Let's chat casually about my week and my plans for next week. Ask one question at a time. No corrections.`
+  fluency: () => `Fluency challenge. Weekly topic: ${topicName()}.
+Ask me one big open question about this topic. I will speak 1-2 minutes without stopping. Then ask 2 unexpected follow-up questions, one at a time.
+${FEEDBACK()}
+Finally rate each weekly chunk: 🟢 used naturally / 🟡 used with effort or after a hint / 🔴 not used.`,
+  card: () => `My Weekly Practice Card. Topic: ${topicName()}.
+${bank().map(c=>`- ${c.text} (${c.fn||""})${c.ex?" — "+c.ex:""}`).join("\n") || "(empty)"}`
 };
 
-// Đoạn copy kèm từ khóa: nối trưa với tối bằng chủ đề, chunks và lỗi gần nhất
-function kwText(kw, part, topic){
-  const L = [kw];
-  if(topic) L.push(`Topic: ${topic}`);
-  if(part === "n"){
-    const due = dueChunks().slice(0,3);
-    if(due.length) L.push(`Old chunks I want to reuse in my retell: ${list(due)}`);
-    L.push("Chunk format, one per line: chunk | function (in Vietnamese) | example sentence");
-  } else {
-    const tc = todayChunks(), due = dueChunks().filter(c=>!tc.includes(c)).slice(0,2);
-    if(tc.length || due.length) L.push(`Create chances for me to use: ${list([...tc, ...due])}`);
+// Đoạn copy kèm từ khóa: chủ đề tuần + bối cảnh hôm nay + chunks
+function kwText(kw, blk){
+  const L = [kw, `Weekly topic: ${topicName()}`, `Today's situation: ${ctxOf()}`];
+  const ex = blk.extra ? blk.extra() : "";
+  if(ex) L.push(ex);
+  if(blk.speak){
     const ms = activeMistakes().slice(0,3);
     if(ms.length) L.push(`Watch my recent mistakes: ${ms.map(m=>m.text).join("; ")}`);
+    L.push(FEEDBACK());
   }
-  return L.join("\n");
+  return L.filter(Boolean).join("\n");
 }
 const AUDIO = [
-  // Bài ~3–5', B1–B2, có transcript ngay dưới audio
   ["BBC Lingohack","https://www.bbc.co.uk/learningenglish/english/features/lingohack"],
   ["BBC The English We Speak","https://www.bbc.co.uk/learningenglish/english/features/the-english-we-speak"],
   ["VOA As It Is","https://learningenglish.voanews.com/z/3521"]
 ];
 
 // step: [time, text, promptFn?, action?]
-// kw: từ khóa bạn đã cài sẵn trong ChatGPT
-const NOON_R = {tag:["READING","r"], kw:["Sói CI"], steps:[
-  ["0–3'","Recall: Ôn tập → Đến hạn. Nhớ chunk trước khi lật.",null,"recall"],
-  ["3–10'","Copy từ khóa (đã kèm chủ đề) vào ChatGPT. Đọc bài, không tra từ, trả lời 1 câu ý chính, 2 câu chi tiết, 1 câu suy luận.",null],
-  ["10–13'",`Chọn tối đa ${LIMIT_INPUT} chunks dùng được nhất, lưu vào app.`,null,"add"],
-  ["13–15'","Retell bằng giọng nói 30–60s, dùng ≥ 2 chunks.",null]
+const R_BANK = ["0–3'","Warm-up: Ôn tập → Chunk Bank. Nói câu mới trước khi lật, rồi chấm 🟢🟡🔴.",null,"recall-bank"];
+const R_DUE  = ["0–3'","Warm-up: Ôn tập → Chunk cũ đến hạn. Nói câu mới trước khi lật.",null,"recall-due"];
+const R_NIGHT = ["0–2'","Nhớ lại Chunk Bank, không nhìn ghi chú.",null,"recall-bank"];
+
+const D1 = {tag:["DAY 1 · READING","r"], kw:["Sói CI"], extra:()=>oldLine(),
+  note:"Tạo Chunk Bank và Weekly Practice Card cho cả tuần.", steps:[
+  R_DUE,
+  ["3–9'","Copy từ khóa (đã kèm chủ đề tuần và bối cảnh). Đọc, không tra từ, trả lời câu hỏi.",null],
+  ["9–13'",`Chọn ${BANK_FIRST} chunks: 3–4 chức năng (F) + 1–2 chủ đề (T). Mỗi chunk viết 1 câu về chính bạn.`,P.pick,"add"],
+  ["13–15'","Retell 30–60s bằng giọng nói, dùng ≥ 2 chunks.",null]
 ]};
-// T3: cách bạn đang dùng — ChatGPT tạo bài, nghe bằng Google Translate
-const NOON_L = {tag:["LISTENING","l"], kw:["Sói listening"], gt:true, steps:[
-  ["0–3'","Recall: Ôn tập → Đến hạn.",null,"recall"],
-  ["3–10'","Copy từ khóa vào ChatGPT. Copy bài nghe sang Google Translate, bấm 🔊. Nghe 2 lượt, không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết). Quay lại ChatGPT trả lời câu hỏi.",null],
-  ["10–13'",`Chọn tối đa ${LIMIT_INPUT} chunks, nghe lại và nhại (echo) theo ngữ điệu, lưu vào app.`,null,"add"],
-  ["13–15'","Retell bằng giọng nói 30–60s.",null]
+const D2 = {tag:["DAY 2 · LISTENING","l"], kw:["Sói listening"], gt:true,
+  extra:()=>`Include these weekly chunks naturally in the dialogue: ${bankList()}. ${oldLine()}`, steps:[
+  R_BANK,
+  ["3–9'","Copy từ khóa. Dán bài nghe vào Google Translate, bấm 🔊. Nghe 2 lượt không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết), rồi trả lời câu hỏi.",null],
+  ["9–13'",`Shadowing: nghe lại và nhại theo 3–5 câu có chứa chunk tuần, đúng ngữ điệu. Nếu thật đáng, thêm tối đa ${BANK_MAX-BANK_FIRST} chunk (hôm nay là ngày cuối được thêm).`,null,"add"],
+  ["13–15'","Retell 45–60s, dùng ≥ 2 chunks.",null]
 ]};
-// T5: 1 buổi/tuần nghe audio thật (người nói thật, tốc độ tự nhiên)
-// T5: 1 buổi/tuần nghe audio thật ở BBC/VOA. Không dùng "Sói listening".
-const NOON_LR = {tag:["LISTENING · AUDIO THẬT","l"], audio:true, transcript:true,
-  note:"Không dùng Sói listening. Nghe ở BBC/VOA, ChatGPT chỉ đặt câu hỏi từ transcript.", steps:[
-  ["0–3'","Recall: Ôn tập → Đến hạn.",null,"recall"],
-  ["3–10'","Mở 1 link bên trên, chọn bài mới nhất. Nghe 2 lượt, không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết). Bài VOA dài thì chỉ nghe 2–3' đầu. Rồi gửi ChatGPT theo 2 tin nhắn như hướng dẫn bên trên.",null],
-  ["10–13'",`Chọn tối đa ${LIMIT_INPUT} chunks, nghe lại đúng đoạn đó và nhại theo, lưu vào app.`,null,"add"],
-  ["13–15'","Retell bằng giọng nói 30–60s.",null]
+const D3 = {tag:["DAY 3 · RETELLING","o"], steps:[
+  R_BANK,
+  ["3–12'","Kể lại 3 lần cùng nội dung bài đọc + bài nghe: 90s → 60s → 45s (kỹ thuật 4/3/2). Không ngừng để sửa.",P.retell],
+  ["12–15'","Ghi lỗi chính. Chunk nào tự bật ra không cần gợi ý → chấm 🟢.",null,"mistake"]
 ]};
-const NIGHT_S = {tag:["SITUATION","s"], kw:["Sói Situation"], steps:[
-  ["0–2'","Recall chunks buổi trưa (danh sách bên dưới), không nhìn ghi chú.",null,"recall-today"],
-  ["2–9'","Copy từ khóa (đã kèm chủ đề, chunks, lỗi gần đây). Roleplay 5 lượt bằng giọng nói, bắt đầu trả lời trong 3–5 giây.",null],
-  ["9–12'",`Nhận feedback ≤ 3 điểm. Ghi lỗi chính vào ô bên dưới. Lưu tối đa ${LIMIT_SPEAK} pattern thành chunk.`,null,"mistake"],
-  ["12–15'","Retry có biến thể. Chunk nào dùng đúng → bấm ✓ dùng bên dưới.",null]
+const D4 = {tag:["DAY 4 · SITUATION","s"], kw:["Sói Situation"], speak:true,
+  extra:()=>`Give me 5 short situations within this topic, one at a time, each in a different context. Each one should need one of these chunks: ${bankList()}. ${oldLine()} Start the first situation with one line and wait for my answer.`, steps:[
+  R_BANK,
+  ["3–12'","Copy từ khóa. 5 tình huống ngắn, từng cái một, nói bằng giọng, trả lời trong 3–5 giây.",null],
+  ["12–15'","Đọc feedback (≤ 2 sửa). Ghi lỗi chính. Chấm chunk vừa tự dùng.",null,"mistake"]
 ]};
-const NIGHT_C = {tag:["CONVERSATION","c"], kw:["Sói speak"], steps:[
-  ["0–2'","Recall chunks buổi trưa.",null,"recall-today"],
-  ["2–11'","Copy từ khóa. 1 câu hỏi mở + 3–5 follow-up, mỗi câu nói 45–60s.",null],
-  ["11–15'","Nhận ≤ 3 sửa lỗi, ghi lỗi chính vào ô bên dưới, retry câu yếu nhất.",null,"mistake"]
+const D5 = {tag:["DAY 5 · SPEAK","c"], kw:["Sói speak"], speak:true,
+  extra:()=>`Voice conversation, 5-8 minutes. Create chances for me to use: ${bankList()}${recycle().length ? ", " + list(recycle()) : ""}.`, steps:[
+  R_BANK,
+  ["3–11'","Copy từ khóa, bật Voice mode của ChatGPT. Nói chuyện 5–8 phút, không dừng lại để nghĩ ngữ pháp.",null],
+  ["11–15'","Xem phần Chunk reuse: chunk nào ChatGPT liệt kê là bạn tự dùng → chấm 🟢. Ghi lỗi chính.",null,"mistake"]
 ]};
-const NOON_RL = {tag:["READING / LISTENING","r"], kw:["Sói CI","Sói listening"], gt:true, note:"Chọn kỹ năng bạn thấy yếu hơn tuần này.", steps:[
-  ["0–3'","Recall: Ôn tập → Đến hạn.",null,"recall"],
-  ["3–10'","Copy 1 trong 2 từ khóa: Sói CI (Reading) hoặc Sói listening (nghe bằng Google Translate).",null],
-  ["10–13'",`Chọn tối đa ${LIMIT_INPUT} chunks, lưu vào app.`,null,"add"],
-  ["13–15'","Retell 30–60s.",null]
+const D6 = {tag:["DAY 6 · MIXED INPUT","r"], kw:["Sói CI","Sói listening"], gt:true, audio:true,
+  extra:()=>`New context, same topic. Recycle the weekly chunks in this new context: ${bankList()}. ${oldLine()}`,
+  note:"Bối cảnh mới, cùng chủ đề. Không thêm chunk mới. Có thể thay bằng 1 bài audio thật (BBC/VOA).", steps:[
+  R_BANK,
+  ["3–10'","Copy 1 từ khóa (Reading hoặc Listening), hoặc nghe 1 bài BBC/VOA và dùng prompt audio thật.",null],
+  ["10–13'","Tìm lại chunk tuần trong bài, đọc/nhại lại câu đó thành tiếng.",null],
+  ["13–15'","Retell 60s, dùng ≥ 3 chunks.",null]
 ]};
-const NOON_REV = {tag:["REVIEW","o"], noTopic:true, steps:[
-  ["0–5'","Ôn tập → Tuần này. Lật từng chunk, nói được câu mới thì bấm ✓.",null,"recall-week"],
-  ["5–12'","Nói 1 câu mới cho mỗi chunk, ở chủ đề khác.",P.review],
-  ["12–15'","Xem lại danh sách lỗi tuần (tab Thêm). Lỗi nào đã hết mắc thì đánh dấu đã sửa.",null,"more"]
+const D7 = {tag:["DAY 7 · FLUENCY CHALLENGE","o"], steps:[
+  ["0–2'","Không ôn trước. Thử xem chunk nào tự bật ra.",null],
+  ["2–10'","Nói tự do 1–2 phút + 2 câu follow-up bất ngờ. Cuối buổi ChatGPT chấm từng chunk 🟢🟡🔴.",P.fluency],
+  ["10–15'","🎙 Ghi âm 60s (app Ghi âm iPhone), luôn cùng câu: \"Tell me about your week.\" Ghi số lần khựng và số chunks vào tab Thêm.",null,"more"]
 ]};
-const NIGHT_F = {tag:["FREE TALK","o"], noTopic:true, steps:[
-  ["0–2'","Warm-up: kể về ngày của bạn.",P.warmup],
-  ["2–9'","Tình huống bất ngờ, cố dùng lại chunks của tuần.",P.freeTalk],
-  ["9–12'","🎙 Ghi âm 60s (app Ghi âm iPhone), luôn cùng câu hỏi: \"Tell me about your week.\" Ghi số lần khựng và số chunks dùng vào tab Thêm.",null,"more"],
-  ["12–15'","Làm bảng tự kiểm tra tuần.",null,"more"]
+const NIGHT_S = extra => ({tag:["SITUATION","s"], kw:["Sói Situation"], speak:true, extra, steps:[
+  R_NIGHT,
+  ["2–10'","Copy từ khóa. Roleplay 5 lượt bằng giọng nói, bắt đầu trả lời trong 3–5 giây.",null],
+  ["10–13'","Đọc feedback (≤ 2 sửa), ghi lỗi chính. Chấm chunk vừa tự dùng.",null,"mistake"]
+]});
+const NIGHT_REFLEX = {tag:["PHẢN XẠ 3 GIÂY","s"], steps:[
+  R_NIGHT,
+  ["2–10'","8 tình huống rất ngắn, trả lời trong ~3 giây bằng chunk phù hợp. Mục tiêu: nối thẳng tình huống với cụm tiếng Anh, không dịch.",P.reflex],
+  ["10–13'","Chunk nào chưa dùng lần nào → ôn lại ngay trong tab Ôn tập.",null,"recall-bank"]
 ]};
-const SUN = {tag:["NGHỈ","x"], noTopic:true, note:"Nghỉ hoàn toàn, hoặc nói tự do 10–15' không cần sửa lỗi.", steps:[
-  ["10–15'","(Tùy chọn) Nói chuyện tự do về tuần qua / tuần tới.",P.sunday]
+const NIGHT_REVIEW = {tag:["WEEKLY REVIEW","x"], steps:[
+  ["0–5'","Ôn Chunk Bank lần cuối, chấm 🟢🟡🔴 theo kết quả Fluency Challenge. Chunk 🔴🟡 sẽ tự quay lại các tuần sau.",null,"recall-bank"],
+  ["5–10'","Làm bảng tự kiểm tra tuần, viết ghi chú.",null,"more"],
+  ["10–12'","Chọn chủ đề tuần sau (tab Thêm).",null,"more"]
 ]};
 const PLAN = {
-  1:{name:"Reading / Situation", noon:NOON_R, night:NIGHT_S},
-  2:{name:"Listening / Situation", noon:NOON_L, night:NIGHT_S},
-  3:{name:"Reading / Situation", noon:NOON_R, night:NIGHT_S},
-  4:{name:"Listening (audio thật) / Situation", noon:NOON_LR, night:NIGHT_S},
-  5:{name:"R/L / Conversation", noon:NOON_RL, night:NIGHT_C},
-  6:{name:"Review / Free talk", noon:NOON_REV, night:NIGHT_F},
-  0:{name:"Nghỉ", noon:SUN, night:null}
+  1:{noon:D1, night:NIGHT_S(()=>`Make me use these new chunks: ${bankList()}.`)},
+  2:{noon:D2, night:NIGHT_S(()=>`Make me use: ${bankList()}.`)},
+  3:{noon:D3, night:NIGHT_S(()=>`Make me use: ${bankList()}.`)},
+  4:{noon:D4, night:NIGHT_REFLEX},
+  5:{noon:D5, night:NIGHT_S(()=>`Same topic, but change one thing: the other person disagrees with me, or I need to be more polite, or my first choice is not available. Make me use: ${bankList()}.`)},
+  6:{noon:D6, night:NIGHT_REFLEX},
+  7:{noon:D7, night:NIGHT_REVIEW}
 };
 </script>
 <script>
 "use strict";
 // ---------- Điều hướng ----------
-let tab = "today", recallMode = "prev", chunkFilter = "all", chunkQuery = "";
+let tab = "today", recallMode = "bank", chunkFilter = "all";
 function go(t, opt){
-  tab = t; if(opt) recallMode = opt;
+  tab = t; if(opt){ recallMode = opt; revealed.clear(); }
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===t));
   document.querySelectorAll("main section").forEach(s=>s.hidden = s.id !== "tab-"+t);
   render(); window.scrollTo(0,0);
@@ -297,91 +355,80 @@ function go(t, opt){
 document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.tab));
 function render(){
   const d = new Date();
-  $("#hdSub").textContent = `${DAYN[d.getDay()]} · ${pad(d.getDate())}/${pad(d.getMonth()+1)} · ${PLAN[d.getDay()].name}`;
+  $("#hdSub").textContent = `${DAYN[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)} · Day ${dayNo()} · ${topicName()}`;
   ({today:rToday, recall:rRecall, chunks:rChunks, more:rMore})[tab]();
 }
 
 // ---------- Hôm nay ----------
-function topicOf(log){
-  if(!log.topic){ log.topic = TOPICS[Math.floor(Math.random()*TOPICS.length)]; save(); }
-  return log.topic;
-}
 function rToday(){
-  const d = new Date(), wd = d.getDay(), plan = PLAN[wd], log = dayLog(TODAY());
-  const mon = mondayOf(d);
+  const d = new Date(), dn = dayNo(), plan = PLAN[dn], log = dayLog(TODAY()), mon = mondayOf(d);
   let h = `<div class="week">`;
-  for(let i=0;i<7;i++){ const x=new Date(mon); x.setDate(mon.getDate()+i); const k=x.getDay();
-    h += `<div class="${k===wd?"on":""}"><b>${DAYN[k]}</b>${pad(x.getDate())}</div>`; }
+  for(let i=0;i<7;i++){ const x=new Date(mon); x.setDate(mon.getDate()+i);
+    h += `<div class="${i+1===dn?"on":""}"><b>D${i+1}</b>${DAYN[x.getDay()]} ${pad(x.getDate())}</div>`; }
   h += `</div>`;
-  const needTopic = !plan.noon.noTopic;
-  if(needTopic){
-    const t = topicOf(log);
-    h += `<div class="card"><h2>🎯 Chủ đề hôm nay</h2>
-      <input type="text" id="topic" value="${esc(t)}">
-      <div class="row"><button class="ghost sm" id="newTopic">🎲 Chủ đề khác</button></div>
-      <div class="muted" style="margin-top:6px">Trưa và tối dùng cùng chủ đề này. Có thể gõ chủ đề của bạn.</div></div>`;
-  }
+  h += `<div class="card"><h2>🎯 Chủ đề tuần này</h2>
+    <input type="text" id="topic" value="${esc(topicName())}" list="topicList">
+    <datalist id="topicList">${TOPICS.map(t=>`<option value="${esc(t.n)}">`).join("")}</datalist>
+    <div class="muted" style="margin-top:6px">Bối cảnh hôm nay: <b>${esc(ctxOf())}</b></div>
+    ${dn<=2 && !bank().length ? `<div class="row"><button class="ghost sm" id="newTopic">🎲 Chủ đề khác</button></div>` : ""}
+    <div class="muted" style="margin-top:6px">Cả 7 ngày dùng một chủ đề, mỗi ngày một bối cảnh khác. Chủ đề nên là thứ bạn thật sự cần nói.</div></div>`;
   h += block("☀ Trưa · 15'", plan.noon, "n", log);
-  if(plan.night) h += block("🌙 Tối · 15'", plan.night, "t", log);
-  const tc = todayChunks();
-  if(plan.night || tc.length){
-    h += `<div class="card"><h2>📌 Chunks hôm nay (${tc.length})</h2>`;
-    h += tc.length ? tc.map(c=>chunkCard(c,true)).join("") : `<div class="muted">Chưa có. Thêm ở bước 10–13' buổi trưa.</div>`;
-    h += `<div class="row"><button class="sm" data-act="add">+ Thêm chunk</button></div></div>`;
-  }
+  h += block("🌙 Tối · 10–15'", plan.night, "t", log);
+  const b = bank();
+  h += `<div class="card"><h2>📌 Chunk Bank tuần này (${b.length}/${BANK_MAX})</h2>
+    <div class="tip" style="margin-bottom:8px">${bankMsg()}</div>
+    ${b.length ? b.map(c=>chunkCard(c,true)).join("") : `<div class="muted">Chưa có. Tạo ở Day 1, bước 9–13'.</div>`}
+    <div class="row">${quota()>0 ? `<button class="sm" data-act="add">+ Thêm chunk</button>` : ""}
+    ${b.length ? `<button class="ghost sm" id="cardCopy">📋 Copy Practice Card</button>` : ""}</div></div>`;
+  const r = recycle();
+  if(r.length) h += `<div class="card"><h2>♻️ Chunk cũ đưa lại tuần này (${r.length})</h2>
+    <div class="muted" style="margin-bottom:6px">Tự động kèm vào từ khóa. Dùng được thì chấm 🟢.</div>${r.map(c=>chunkCard(c,true)).join("")}</div>`;
   $("#tab-today").innerHTML = h;
   const tp = $("#topic");
-  if(tp){ tp.onchange = ()=>{ log.topic = tp.value.trim(); save(); render(); };
-    $("#newTopic").onclick = ()=>{ log.topic = ""; topicOf(log); render(); }; }
+  tp.onchange = ()=>{ const v = tp.value.trim(); if(v){ weekLog().topic = v; save(); } render(); };
+  const nt = $("#newTopic"); if(nt) nt.onclick = ()=>{ weekLog().topic = suggestTopic(); save(); render(); };
+  const cc = $("#cardCopy"); if(cc) cc.onclick = ()=>copy(P.card());
   bindCommon($("#tab-today"));
-  $("#tab-today").querySelectorAll(".step input").forEach(cb=>cb.onchange=()=>{ log.done[cb.dataset.k]=cb.checked; save(); cb.closest(".step").classList.toggle("done",cb.checked); });
-  $("#tab-today").querySelectorAll("[data-kw]").forEach(b=>b.onclick=()=>{
-    const [part,j] = b.dataset.kw.split(":"); const blk = part==="n"?plan.noon:plan.night;
-    copy(kwText(blk.kw[+j], part, log.topic));
+  $("#tab-today").querySelectorAll(".step input[type=checkbox]").forEach(cb=>cb.onchange=()=>{ log.done[cb.dataset.k]=cb.checked; save(); cb.closest(".step").classList.toggle("done",cb.checked); });
+  $("#tab-today").querySelectorAll("[data-kw]").forEach(btn=>btn.onclick=()=>{
+    const [part,j] = btn.dataset.kw.split(":"); const blk = part==="n"?plan.noon:plan.night;
+    copy(kwText(blk.kw[+j], blk));
   });
-  const rl = $("#rlCopy");
-  if(rl) rl.onclick = ()=>copy(P.realListen());
-  const mi = $("#mInput");
-  if(mi){ const add = ()=>{ const v = mi.value.trim(); if(!v) return;
-      (S.mistakes = S.mistakes||[]).push({id:uid(), text:v, date:TODAY(), fixed:false}); save(); toast("Đã lưu lỗi. Tối mai ChatGPT sẽ nhắc."); render(); };
-    $("#mAdd").onclick = add; mi.onkeydown = e=>{ if(e.key==="Enter") add(); }; }
-  $("#tab-today").querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>{
-    const [part,i] = b.dataset.copy.split(":"); const blk = part==="n"?plan.noon:plan.night;
-    copy(blk.steps[+i][2](log.topic || "daily life"));
+  const rl = $("#rlCopy"); if(rl) rl.onclick = ()=>copy(P.realListen());
+  $("#tab-today").querySelectorAll("[data-copy]").forEach(btn=>btn.onclick=()=>{
+    const [part,i] = btn.dataset.copy.split(":"); const blk = part==="n"?plan.noon:plan.night;
+    copy(blk.steps[+i][2]());
+  });
+  $("#tab-today").querySelectorAll("[data-minput]").forEach(mi=>{
+    const add = ()=>{ const v = mi.value.trim(); if(!v) return;
+      (S.mistakes = S.mistakes||[]).push({id:uid(), text:v, date:TODAY(), fixed:false}); save(); toast("Đã lưu lỗi. Lần nói sau ChatGPT sẽ nhắc."); render(); };
+    mi.nextElementSibling.onclick = add; mi.onkeydown = e=>{ if(e.key==="Enter") add(); };
   });
 }
 function block(title, b, part, log){
+  const ch = `<a class="btn ghost sm" href="https://chatgpt.com/" target="_blank" rel="noopener" style="padding:5px 10px;font-size:13px">Mở ChatGPT</a>`;
   let h = `<div class="card"><h2>${title} <span class="tag ${b.tag[1]}">${b.tag[0]}</span></h2>`;
-  if(b.note) h += `<div class="muted">${b.note}</div>`;
-  if(b.kw) h += `<div class="kw">🔑 ${b.kw.map((k,j)=>`<button class="sm" data-kw="${part}:${j}">📋 ${esc(k)}</button>`).join(" ")}
-    <a class="btn ghost sm" href="https://chatgpt.com/" target="_blank" rel="noopener" style="padding:5px 10px;font-size:13px;margin-left:auto">Mở ChatGPT</a></div>
-    <div class="muted" style="margin-bottom:4px">Bấm để copy từ khóa kèm chủ đề${part==="t"?", chunks và lỗi gần đây":" và chunks cũ cần ôn"}.</div>`;
-  if(b.audio) h += `<div class="kw" style="background:#ecfdf5">🎧 Audio thật: ${AUDIO.map(([n,u])=>`<a class="btn ghost sm" href="${u}" target="_blank" rel="noopener" style="padding:4px 9px;font-size:12px">${n}</a>`).join(" ")}</div>`;
-  if(b.transcript) h += `<div class="card" style="background:#f8fafc;box-shadow:none;border:1px solid #e2e8f0;margin:6px 0">
-    <h3 style="margin-top:0">Cách gửi cho ChatGPT (2 tin nhắn)</h3>
-    <div class="muted" style="color:#334155">① Bấm <b>Copy prompt</b> → mở ChatGPT, chat mới → dán → gửi. ChatGPT trả lời "OK, paste the transcript."<br>
-    ② Về trang BBC/VOA, copy đoạn transcript vừa nghe → dán vào ChatGPT → gửi.<br>
-    ③ Trả lời từng câu hỏi bằng 🎤, không kéo lên xem transcript.</div>
-    <div class="prompt" id="rlPrompt">${esc(P.realListen())}</div>
-    <div class="row"><button class="sm" id="rlCopy">📋 Copy prompt</button>
-    <a class="btn ghost sm" href="https://chatgpt.com/" target="_blank" rel="noopener" style="padding:5px 10px;font-size:13px">Mở ChatGPT</a></div></div>`;
+  if(b.note) h += `<div class="muted" style="margin-bottom:6px">${b.note}</div>`;
+  if(b.kw) h += `<div class="kw">🔑 ${b.kw.map((k,j)=>`<button class="sm" data-kw="${part}:${j}">📋 ${esc(k)}</button>`).join(" ")}<span style="margin-left:auto">${ch}</span></div>
+    <div class="muted" style="margin-bottom:4px">Bấm để copy từ khóa kèm chủ đề tuần, bối cảnh hôm nay và chunks cần dùng.</div>`;
   if(b.gt) h += `<div class="kw" style="background:#ecfdf5">🔊 <a class="btn ghost sm" href="https://translate.google.com/?sl=en&tl=vi&op=translate" target="_blank" rel="noopener" style="padding:4px 9px;font-size:12px">Mở Google Translate</a><span class="muted">Dán bài nghe, bấm 🔊</span></div>`;
+  if(b.audio) h += `<div class="kw" style="background:#ecfdf5;display:block">🎧 Hoặc audio thật: ${AUDIO.map(([n,u])=>`<a class="btn ghost sm" href="${u}" target="_blank" rel="noopener" style="padding:4px 9px;font-size:12px;margin:2px">${n}</a>`).join(" ")}
+    <div class="muted" style="margin-top:4px">Chọn bài gần chủ đề tuần. Nghe 2 lượt không nhìn chữ → bấm Copy prompt audio, gửi ChatGPT → dán transcript ở tin nhắn thứ 2.</div>
+    <div class="row"><button class="sm" id="rlCopy">📋 Copy prompt audio</button>${ch}</div></div>`;
   b.steps.forEach((s,i)=>{
     const k = part+i, done = !!log.done[k];
     h += `<div class="step ${done?"done":""}"><input type="checkbox" data-k="${k}" ${done?"checked":""}>
       <div class="t">${s[0]}</div><div style="flex:1"><div class="txt">${s[1]}</div><div class="row" style="margin-top:6px">`;
-    if(s[2]) h += `<button class="sm" data-copy="${part}:${i}">📋 Copy prompt</button><a class="btn ghost sm" href="https://chatgpt.com/" target="_blank" rel="noopener" style="padding:5px 10px;font-size:13px">Mở ChatGPT</a>`;
-    if(s[3]==="recall"){ const n = dueChunks().length; h += `<button class="ghost sm" data-act="recall">🧠 Ôn đến hạn (${n})</button>`; }
+    if(s[2]) h += `<button class="sm" data-copy="${part}:${i}">📋 Copy prompt</button>${ch}`;
+    if(s[3]==="recall-due") h += `<button class="ghost sm" data-act="recall-due">🧠 Chunk cũ đến hạn (${dueChunks().length})</button>`;
+    if(s[3]==="recall-bank") h += `<button class="ghost sm" data-act="recall-bank">🧠 Ôn Chunk Bank (${bank().length})</button>`;
+    if(s[3]==="add" && quota()>0) h += `<button class="ghost sm" data-act="add">+ Thêm chunk</button>`;
+    if(s[3]==="more") h += `<button class="ghost sm" data-act="more">📝 Mở tab Thêm</button>`;
     if(s[3]==="mistake"){
       const tm = (S.mistakes||[]).filter(m=>m.date===TODAY());
-      h += `</div><div style="margin-top:6px"><div style="display:flex;gap:6px"><input type="text" id="mInput" placeholder="VD: 'discuss about' → 'discuss'" style="margin:0"><button class="sm" id="mAdd">Lưu lỗi</button></div>
-        ${tm.map(m=>`<div class="muted" style="margin-top:4px">❌ ${esc(m.text)}</div>`).join("")}</div>
-        <div class="row" style="margin-top:6px"><button class="ghost sm" data-act="add">+ Lưu pattern</button>`;
+      h += `</div><div style="margin-top:6px"><div style="display:flex;gap:6px"><input type="text" data-minput placeholder="VD: 'discuss about' → 'discuss'" style="margin:0"><button class="sm">Lưu lỗi</button></div>
+        ${tm.map(m=>`<div class="muted" style="margin-top:4px">❌ ${esc(m.text)}</div>`).join("")}</div><div>`;
     }
-    if(s[3]==="recall-today") h += `<button class="ghost sm" data-act="recall-today">🧠 Ôn chunks trưa</button>`;
-    if(s[3]==="recall-week") h += `<button class="ghost sm" data-act="recall-week">🧠 Ôn tuần này</button>`;
-    if(s[3]==="add") h += `<button class="ghost sm" data-act="add">+ Thêm chunk</button>`;
-    if(s[3]==="more") h += `<button class="ghost sm" data-act="more">📝 Ghi chú tuần</button>`;
     h += `</div></div></div>`;
   });
   return h + `</div>`;
@@ -389,27 +436,25 @@ function block(title, b, part, log){
 function bindCommon(root){
   root.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
     const a = b.dataset.act;
-    if(a==="recall") go("recall","due");
-    else if(a==="recall-today") go("recall","today");
-    else if(a==="recall-week") go("recall","week");
+    if(a==="recall-due") go("recall","due");
+    else if(a==="recall-bank") go("recall","bank");
     else if(a==="add") openForm();
     else if(a==="more") go("more");
   });
-  root.querySelectorAll("[data-use]").forEach(b=>b.onclick=()=>{ const c = S.chunks.find(x=>x.id===b.dataset.use); if(c) useChunk(c); render(); });
+  root.querySelectorAll("[data-mk]").forEach(b=>b.onclick=()=>{
+    const [id,lv] = b.dataset.mk.split(":"); const c = S.chunks.find(x=>x.id===id);
+    if(c){ mark(c, lv); revealed.add(id); } render(); });
   root.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>openForm(b.dataset.edit));
 }
-const SRC = {R:"Reading",L:"Listening",S:"Speaking"};
-const dm = s => s ? `${s.slice(8)}/${s.slice(5,7)}` : "";
-function badge(c){
-  const n = (c.useDays||[]).length;
-  return `<span class="badge ${c.mastered?"m":""}">${c.mastered?"✓ thuộc":`${n}/${MASTER_DAYS} ngày`}</span>`;
+function marks(c){
+  const t = c.lastMark===TODAY() ? c.lastLv : "";
+  return ["G","Y","R"].map(lv=>`<button class="mk sm ${t===lv?"on":""}" data-mk="${c.id}:${lv}" title="${ST[lv]}">${ICON[lv]}</button>`).join("");
 }
-function chunkCard(c, withUse){
-  const u = usedToday(c);
-  return `<div class="chunk ${c.src}"><div class="ct">${esc(c.text)}</div>
+function chunkCard(c, withMark){
+  return `<div class="chunk s${c.status}"><div class="ct"><span class="dot ${c.status}"></span>${esc(c.text)}${c.kind?`<span class="kind ${c.kind}">${c.kind==="F"?"chức năng":"chủ đề"}</span>`:""}</div>
     ${c.fn?`<div class="cf">${esc(c.fn)}</div>`:""}${c.ex?`<div class="ce">${esc(c.ex)}</div>`:""}
-    <div class="meta"><span>${SRC[c.src]||""} · ${dm(c.date)} · ${badge(c)}${c.due && !c.mastered?` · ôn ${dm(c.due)}`:""}</span>
-    <span>${withUse?`<button class="${u?"ghost":"ok"} sm" data-use="${c.id}" ${u?"disabled":""}>${u?"✓ hôm nay":"✓ dùng"}</button> `:""}<button class="ghost sm" data-edit="${c.id}">Sửa</button></span></div></div>`;
+    <div class="meta"><span>${ST[c.status]} · tuần ${dm(c.week)}${c.week<thisWeek()?` · ôn ${dm(c.due)}`:""}${c.status!=="G"&&c.hits.length?` · tự bật ${c.hits.length}/2`:""}</span>
+    <span>${withMark?marks(c)+" ":""}<button class="ghost sm" data-edit="${c.id}">Sửa</button></span></div></div>`;
 }
 </script>
 <div id="sheet" hidden style="position:fixed;inset:0;background:#0006;z-index:10;display:none;align-items:flex-end">
@@ -421,41 +466,25 @@ const sheet = $("#sheet"), sb = $("#sheetBody");
 sheet.onclick = e => { if(e.target===sheet) closeSheet(); };
 function closeSheet(){ sheet.hidden = true; sheet.style.display="none"; }
 function openSheet(html){ sb.innerHTML = html; sheet.hidden = false; sheet.style.display="flex"; }
-function defaultSrc(){ const h = new Date().getHours(), wd = new Date().getDay();
-  if(h >= 17) return "S"; return (wd===2||wd===4) ? "L" : "R"; }
-function srcSelect(v){ return `<select id="fSrc">${Object.entries(SRC).map(([k,n])=>`<option value="${k}" ${k===v?"selected":""}>${n}</option>`).join("")}</select>`; }
-
-// Số chunk còn được thêm hôm nay theo nguồn: input (R/L) tối đa 3, speaking (S) tối đa 1
-function quota(src){
-  const tc = todayChunks(), isS = src==="S";
-  const used = tc.filter(x => isS ? x.src==="S" : x.src!=="S").length;
-  return (isS ? LIMIT_SPEAK : LIMIT_INPUT) - used;
-}
-function quotaMsg(src){ const q = quota(src), lim = src==="S"?LIMIT_SPEAK:LIMIT_INPUT, name = src==="S"?"pattern từ Speaking":"chunks từ Reading/Listening";
-  return q > 0 ? `Hôm nay còn được thêm <b>${q}</b> ${name}.` : `<b style="color:#b91c1c">Đã đủ ${lim} ${name} hôm nay.</b> Ít mà dùng được tốt hơn nhiều mà quên.`; }
+const kindSelect = v => `<select id="fKind"><option value="F" ${v!=="T"?"selected":""}>F · Chức năng (dùng mọi chủ đề)</option><option value="T" ${v==="T"?"selected":""}>T · Chủ đề tuần này</option></select>`;
 
 function openForm(id){
   const c = id ? S.chunks.find(x=>x.id===id) : null;
-  let h = `<h2 style="font-size:17px;margin-bottom:6px">${c?"Sửa chunk":"Thêm chunk"}</h2>`;
-  if(!c) h += `<div class="tip" id="quota">${quotaMsg(defaultSrc())}</div>`;
-  if(!c){
-    h += `<div class="seg"><button class="on" data-m="one">Từng chunk</button><button data-m="bulk">Dán từ ChatGPT</button></div>`;
-  }
+  if(!c && quota() <= 0){ toast("Chunk Bank đã khóa. Luyện lại chunk đã có trong bối cảnh mới."); return; }
+  let h = `<h2 style="font-size:17px;margin-bottom:6px">${c?"Sửa chunk":"Thêm vào Chunk Bank"}</h2>`;
+  if(!c) h += `<div class="tip">${bankMsg()}</div>
+    <div class="seg"><button class="on" data-m="one">Từng chunk</button><button data-m="bulk">Dán từ ChatGPT</button></div>`;
   h += `<div id="mOne">
     <label class="f">Chunk *</label><input type="text" id="fText" value="${esc(c?.text)}" placeholder="I ended up + V-ing" autocapitalize="off">
     <label class="f">Chức năng / nghĩa</label><input type="text" id="fFn" value="${esc(c?.fn)}" placeholder="nói về kết quả cuối cùng, khác dự định">
-    <label class="f">Câu ví dụ của bạn</label><textarea id="fEx" placeholder="We couldn't find a restaurant, so we ended up eating at home.">${esc(c?.ex)}</textarea>
-    <label class="f">Nguồn</label>${srcSelect(c?.src || defaultSrc())}
+    <label class="f">Câu về chính bạn (quan trọng)</label><textarea id="fEx" placeholder="I ended up working until 9 last night.">${esc(c?.ex)}</textarea>
+    <label class="f">Loại</label>${kindSelect(c?.kind)}
   </div>`;
-  if(!c){
-    h += `<div id="mBulk" hidden>
-      <div class="muted" style="margin-top:4px">Dán các dòng ChatGPT trả về theo dạng<br><b>chunk | chức năng | câu ví dụ</b>. Sau đó bỏ chọn những cụm không cần (giữ 3–4).</div>
-      <textarea id="fBulk" style="min-height:120px" placeholder="I ended up + V-ing | kết quả cuối cùng | We ended up eating at home."></textarea>
+  if(!c) h += `<div id="mBulk" hidden>
+      <div class="muted" style="margin-top:4px">Dán các dòng dạng <b>chunk | chức năng | câu ví dụ | F/T</b>. Chỉ giữ những cụm bạn chắc sẽ dùng, sau đó sửa câu ví dụ thành câu về chính bạn.</div>
+      <textarea id="fBulk" style="min-height:120px" placeholder="The thing is... | nêu vấn đề chính | The thing is, I don't have time. | F"></textarea>
       <button class="ghost sm" id="pasteBtn" style="margin-top:6px">📋 Dán từ clipboard</button>
-      <div id="bulkList" style="margin-top:8px"></div>
-      <label class="f">Nguồn</label>${srcSelect(defaultSrc()).replace('id="fSrc"','id="fSrcB"')}
-    </div>`;
-  }
+      <div id="bulkList" style="margin-top:8px"></div></div>`;
   h += `<div class="row" style="margin-top:12px"><button id="fSave" style="flex:1">Lưu</button><button class="ghost" id="fCancel">Hủy</button>
     ${c?`<button class="danger" id="fDel">Xóa</button>`:""}</div>`;
   openSheet(h);
@@ -465,126 +494,123 @@ function openForm(id){
     $("#mOne").hidden = mode!=="one"; $("#mBulk").hidden = mode!=="bulk"; });
   const bulk = $("#fBulk");
   if(bulk){
-    bulk.oninput = ()=>{ const rows = parseBulk(bulk.value);
-      const q = Math.max(0, quota($("#fSrcB").value));
-      $("#bulkList").innerHTML = rows.map((r,i)=>`<label class="step" style="border:0;padding:4px 0"><input type="checkbox" data-b="${i}" ${i<q?"checked":""}><div><b>${esc(r.text)}</b>${r.fn?` <span class="muted">· ${esc(r.fn)}</span>`:""}</div></label>`).join(""); };
+    bulk.oninput = ()=>{ const rows = parseBulk(bulk.value), q = quota();
+      // Chọn sẵn: ưu tiên F trước, tối đa số chỗ còn lại
+      const order = rows.map((r,i)=>i).sort((a,b)=>(rows[a].kind==="T")-(rows[b].kind==="T")).slice(0,q);
+      $("#bulkList").innerHTML = rows.map((r,i)=>`<label class="step" style="border:0;padding:4px 0"><input type="checkbox" data-b="${i}" ${order.includes(i)?"checked":""}><div><b>${esc(r.text)}</b> <span class="kind ${r.kind}">${r.kind}</span>${r.fn?` <span class="muted">· ${esc(r.fn)}</span>`:""}</div></label>`).join(""); };
     $("#pasteBtn").onclick = async ()=>{ try{ bulk.value = await navigator.clipboard.readText(); bulk.oninput(); }catch(e){ toast("Không đọc được clipboard. Hãy bấm giữ ô trên → Dán."); } };
   }
-  ["#fSrc","#fSrcB"].forEach(s=>{ const el = $(s); if(el && !c) el.onchange = ()=>{ $("#quota").innerHTML = quotaMsg(el.value); }; });
-  const overLimit = (src, n) => { const q = quota(src);
-    return n > q && !confirm(q > 0 ? `Hôm nay chỉ còn ${q} chỗ cho nguồn này, bạn đang thêm ${n}. Vẫn lưu?` : `Hôm nay đã đủ giới hạn cho nguồn này. Vẫn lưu?`); };
+  const over = n => { const q = quota(); return n > q && !confirm(`Chunk Bank chỉ còn ${q} chỗ, bạn đang thêm ${n}. Ít mà dùng được tốt hơn nhiều mà quên. Vẫn lưu?`); };
   $("#fCancel").onclick = closeSheet;
   if(c) $("#fDel").onclick = ()=>{ if(confirm(`Xóa "${c.text}"?`)){ S.chunks = S.chunks.filter(x=>x!==c); save(); closeSheet(); render(); } };
   $("#fSave").onclick = ()=>{
     if(mode==="bulk"){
-      const rows = parseBulk(bulk.value), src = $("#fSrcB").value;
+      const rows = parseBulk(bulk.value);
       const pick = [...sb.querySelectorAll("[data-b]")].filter(x=>x.checked).map(x=>rows[+x.dataset.b]);
       if(!pick.length){ toast("Chưa chọn chunk nào"); return; }
-      if(overLimit(src, pick.length)) return;
-      pick.forEach(r=>S.chunks.push(newChunk(r.text,r.fn,r.ex,src)));
-      save(); closeSheet(); render(); toast(`Đã lưu ${pick.length} chunks`); return;
+      if(over(pick.length)) return;
+      pick.forEach(r=>S.chunks.push(newChunk(r.text,r.fn,r.ex,r.kind)));
+      save(); closeSheet(); render(); toast(`Đã lưu ${pick.length} chunks. Nhớ sửa câu ví dụ thành câu về bạn.`); return;
     }
     const text = $("#fText").value.trim(); if(!text){ toast("Nhập chunk trước"); return; }
-    if(c){ Object.assign(c,{text, fn:$("#fFn").value.trim(), ex:$("#fEx").value.trim(), src:$("#fSrc").value}); }
-    else { if(overLimit($("#fSrc").value, 1)) return;
-      S.chunks.push(newChunk(text,$("#fFn").value.trim(),$("#fEx").value.trim(),$("#fSrc").value)); }
+    const v = {text, fn:$("#fFn").value.trim(), ex:$("#fEx").value.trim(), kind:$("#fKind").value};
+    if(c) Object.assign(c, v);
+    else { if(over(1)) return; S.chunks.push(newChunk(v.text,v.fn,v.ex,v.kind)); }
     save(); closeSheet(); render(); toast("Đã lưu");
   };
 }
-function newChunk(text,fn,ex,src){ return {id:uid(), text, fn:fn||"", ex:ex||"", src, date:TODAY(), useDays:[], due:addDays(TODAY(),1), mastered:false}; }
+function newChunk(text,fn,ex,kind){
+  return {id:uid(), text, fn:fn||"", ex:ex||"", kind:kind==="T"?"T":"F", date:TODAY(), week:thisWeek(), status:"R", hits:[], gStage:0, due:addDays(TODAY(),1)};
+}
 function parseBulk(t){
   return t.split(/\r?\n/).map(l=>l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,"").replace(/\*\*/g,"").trim()).filter(l=>l.includes("|"))
-    .map(l=>{ const p=l.split("|").map(x=>x.trim().replace(/^["“]|["”]$/g,"")); return {text:p[0], fn:p[1]||"", ex:p.slice(2).join(" | ")}; })
+    .map(l=>{ const p=l.split("|").map(x=>x.trim().replace(/^["“]|["”]$/g,""));
+      let kind = "F"; if(p.length>=4 && /^[FT]$/i.test(p[p.length-1])) kind = p.pop().toUpperCase();
+      return {text:p[0], fn:p[1]||"", ex:p.slice(2).join(" | "), kind}; })
     .filter(r=>r.text);
 }
 
-// ---------- Ôn tập ----------
-function prevStudyDate(){
-  const ds = [...new Set(S.chunks.map(c=>c.date))].filter(d=>d<TODAY()).sort();
-  return ds[ds.length-1];
-}
+// ---------- Ôn tập: Retrieve before Review ----------
 function recallSet(){
-  if(recallMode==="today") return {title:"Chunks hôm nay", items:todayChunks()};
-  if(recallMode==="week") return {title:"Tuần này (chưa thuộc + đến hạn)", items:weekChunks()};
-  if(recallMode==="all") return {title:"Tất cả chưa thuộc", items:S.chunks.filter(c=>!c.mastered)};
-  return {title:"Đến hạn ôn hôm nay", items:dueChunks()};
+  if(recallMode==="due") return {title:"Chunk tuần trước đến hạn", items:dueChunks()};
+  if(recallMode==="red") return {title:"Tất cả Red / Yellow", items:S.chunks.filter(c=>c.status!=="G")};
+  return {title:`Chunk Bank · ${topicName()}`, items:bank()};
 }
-let revealed = new Set();
 function rRecall(){
-  if(recallMode==="prev") recallMode = "due";
   const set = recallSet();
-  let h = `<div class="seg">${[["due","Đến hạn"],["today","Hôm nay"],["week","Tuần này"],["all","Tất cả"]].map(([k,n])=>`<button data-r="${k}" class="${recallMode===k?"on":""}">${n}</button>`).join("")}</div>
-    <div class="tip">Nhìn <b>chức năng</b>, tự nói ra chunk và đặt 1 câu mới <b>trước</b> khi lật. Nói được → <b>✓ Dùng được</b>. Mỗi ngày tính tối đa 1 lần. Dùng được vào <b>3 ngày khác nhau</b> thì chunk được tính là đã thuộc. Chunk tự quay lại sau 1 → 3 → 7 ngày.</div>
-    <h3 style="margin:0 0 8px">${set.title} · ${set.items.length}</h3>`;
-  if(!set.items.length) h += `<div class="empty">${recallMode==="due" ? "Không có chunk nào đến hạn hôm nay. 👍" : "Chưa có chunk nào ở đây.<br>Thêm chunk ở bước 10–13' buổi trưa."}</div>`;
+  let h = `<div class="seg">${[["bank","Chunk Bank"],["due","Chunk cũ đến hạn"],["red","Red/Yellow"]].map(([k,n])=>`<button data-r="${k}" class="${recallMode===k?"on":""}">${n}</button>`).join("")}</div>
+    <div class="tip">Nhìn <b>chức năng</b>, tự nói ra chunk và đặt 1 câu mới (bối cảnh khác) <b>trước</b> khi lật. Rồi chấm:<br>
+    🟢 tự bật ra, không cần gợi ý · 🟡 cần gợi ý hoặc chậm · 🔴 không nhớ.<br>
+    Tự bật ra ở <b>2 buổi khác nhau</b> → Green. Green vẫn được ôn lại sau 1 tuần, 3 tuần, 2 tháng.</div>
+    <h3 style="margin:0 0 8px">${esc(set.title)} · ${set.items.length}</h3>`;
+  if(!set.items.length) h += `<div class="empty">${recallMode==="due" ? "Không có chunk cũ nào đến hạn. 👍" : "Chưa có chunk nào ở đây."}</div>`;
   set.items.forEach(c=>{
-    const open = revealed.has(c.id), u = usedToday(c);
-    h += `<div class="chunk ${c.src}">
-      <div class="cf"><b>Gợi ý:</b> ${esc(c.fn || "(không có chức năng — thử nhớ chunk từ chữ cái đầu: "+c.text.slice(0,2)+"…)")}</div>
+    const open = revealed.has(c.id);
+    h += `<div class="chunk s${c.status}">
+      <div class="cf"><b>Gợi ý:</b> ${esc(c.fn || "(không có chức năng, thử nhớ từ chữ đầu: "+c.text.slice(0,2)+"…)")}</div>
       ${open ? `<div class="ct" style="margin-top:4px">${esc(c.text)}</div>${c.ex?`<div class="ce">${esc(c.ex)}</div>`:""}`
              : `<div class="hide" data-show="${c.id}">👆 Chạm để lật</div>`}
-      <div class="meta">${badge(c)}
-      <span>${u ? `<span class="muted">✓ đã tính hôm nay</span>` : `<button class="ok sm" data-ok="${c.id}">✓ Dùng được</button> <button class="no sm" data-no="${c.id}">✗ Quên</button>`}</span></div></div>`;
+      <div class="meta"><span><span class="dot ${c.status}"></span>${ST[c.status]}${c.status!=="G"&&c.hits.length?` · tự bật ${c.hits.length}/2`:""}</span><span>${marks(c)}</span></div></div>`;
   });
   $("#tab-recall").innerHTML = h;
   $("#tab-recall").querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{ recallMode=b.dataset.r; revealed.clear(); render(); });
   $("#tab-recall").querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{ revealed.add(b.dataset.show); render(); });
-  $("#tab-recall").querySelectorAll("[data-ok]").forEach(b=>b.onclick=()=>{ const c=S.chunks.find(x=>x.id===b.dataset.ok); if(c) useChunk(c); revealed.add(b.dataset.ok); render(); });
-  $("#tab-recall").querySelectorAll("[data-no]").forEach(b=>b.onclick=()=>{ const c=S.chunks.find(x=>x.id===b.dataset.no); if(c) forgetChunk(c); revealed.add(b.dataset.no); render(); });
+  bindCommon($("#tab-recall"));
 }
 </script>
 <script>
 "use strict";
-// ---------- Chunks ----------
+// ---------- Chunks: tất cả, nhóm theo tuần ----------
 function rChunks(){
-  const q = chunkQuery.toLowerCase();
-  let items = S.chunks.slice().sort((a,b)=>b.date.localeCompare(a.date));
-  if(chunkFilter==="learning") items = items.filter(c=>!c.mastered);
-  if(chunkFilter==="mastered") items = items.filter(c=>c.mastered);
-  if(q) items = items.filter(c=>(c.text+" "+c.fn+" "+c.ex).toLowerCase().includes(q));
-  let h = `<input type="search" id="q" placeholder="🔍 Tìm chunk..." value="${esc(chunkQuery)}" style="margin:0 0 8px">
-    <div class="seg">${[["all","Tất cả"],["learning","Đang học"],["mastered","Đã thuộc"]].map(([k,n])=>`<button data-f="${k}" class="${chunkFilter===k?"on":""}">${n}</button>`).join("")}</div>
-    <div class="row" style="margin:0 0 10px"><button class="sm" data-act="add">+ Thêm chunk</button><span class="muted" style="align-self:center">${items.length} chunks</span></div>`;
+  let items = S.chunks.slice().sort((a,b)=>b.week.localeCompare(a.week) || a.date.localeCompare(b.date));
+  if(chunkFilter!=="all") items = items.filter(c=>c.status===chunkFilter);
+  const cnt = k => S.chunks.filter(c=>c.status===k).length;
+  let h = `<input type="search" id="q" placeholder="🔍 Tìm chunk..." style="margin:0 0 8px">
+    <div class="seg">${[["all",`Tất cả (${S.chunks.length})`],["R",`🔴 ${cnt("R")}`],["Y",`🟡 ${cnt("Y")}`],["G",`🟢 ${cnt("G")}`]].map(([k,n])=>`<button data-f="${k}" class="${chunkFilter===k?"on":""}">${n}</button>`).join("")}</div>`;
   if(!items.length) h += `<div class="empty">Chưa có chunk nào.</div>`;
   let cur = "";
-  items.forEach(c=>{ if(c.date!==cur){ cur=c.date; const d=new Date(c.date+"T00:00"); h += `<h3 class="muted" style="margin:10px 0 4px">${DAYN[d.getDay()]} ${c.date.slice(8)}/${c.date.slice(5,7)}</h3>`; } h += chunkCard(c,true); });
+  items.forEach(c=>{ if(c.week!==cur){ cur=c.week; const t = (S.log["w"+cur]||{}).topic;
+    h += `<h3 class="muted" style="margin:10px 0 4px">Tuần ${dm(cur)}${t?" · "+esc(t):""}</h3>`; } h += chunkCard(c,true); });
   $("#tab-chunks").innerHTML = h;
   // Lọc tại chỗ, không vẽ lại ô tìm kiếm (để bàn phím iPhone không bị đóng)
-  const qi = $("#q"); qi.onchange = ()=>{ chunkQuery = qi.value; };
-  qi.oninput = ()=>{ const v = qi.value.toLowerCase(); chunkQuery = qi.value;
+  const qi = $("#q");
+  qi.oninput = ()=>{ const v = qi.value.toLowerCase();
     $("#tab-chunks").querySelectorAll(".chunk").forEach(el=>{ el.style.display = el.textContent.toLowerCase().includes(v) ? "" : "none"; }); };
   $("#tab-chunks").querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ chunkFilter=b.dataset.f; render(); });
   bindCommon($("#tab-chunks"));
 }
 
-// ---------- Thêm: tiến độ, ghi chú, sao lưu ----------
-const CHECKS = ["Dùng được 8–10 chunks không nhìn ghi chú","Nói liên tục 60–90s","Xử lý được câu follow-up bất ngờ","Diễn đạt lại được khi thiếu từ"];
-function weekKey(){ return "w"+ymd(mondayOf(new Date())); }
+// ---------- Thêm: tiến độ, ghi âm, lỗi, tự kiểm tra, sao lưu ----------
+const CHECKS = ["Tự dùng được ≥ 4 chunk của tuần mà không nhìn ghi chú","Nói liên tục 60–90s về chủ đề tuần","Xử lý được câu follow-up bất ngờ","Diễn đạt lại được khi thiếu từ, không dịch từ tiếng Việt"];
 function rMore(){
-  const wk = weekKey(), W = S.log[wk] || (S.log[wk] = {notes:"", checks:{}});
-  const mon = ymd(mondayOf(new Date()));
-  const wc = S.chunks.filter(c=>c.date>=mon);
+  const wk = thisWeek(), W = weekLog(wk), mon = wk;
   let days = 0; for(const [k,v] of Object.entries(S.log)){ if(k>=mon && k[0]!=="w" && v.done && Object.values(v.done).some(Boolean)) days++; }
+  const b = bank(), bc = k => b.filter(c=>c.status===k).length;
   const lastBk = S.lastBackup ? Math.floor((Date.now()-S.lastBackup)/864e5) : null;
   const rec = W.rec || {};
   const recs = Object.entries(S.log).filter(([k,v])=>k[0]==="w" && v.rec && (v.rec.pauses!==undefined || v.rec.chunks!==undefined)).sort((a,b)=>a[0].localeCompare(b[0])).slice(-6);
   const ms = activeMistakes(), fixedN = (S.mistakes||[]).filter(m=>m.fixed).length;
-  let h = `<div class="card"><h2>📈 Tuần này</h2><div class="stats">
-      <div><b>${days}</b>ngày học</div><div><b>${wc.length}</b>chunks mới</div><div><b>${dueChunks().length}</b>đến hạn ôn</div></div>
-      <div class="muted" style="margin-top:8px">Đã thuộc (3 ngày khác nhau): <b>${S.chunks.filter(c=>c.mastered).length}</b> / ${S.chunks.length} chunks</div></div>
-    <div class="card"><h2>🎙 Ghi âm 60s (tối T7)</h2>
-      <div class="muted">Luôn cùng câu hỏi: <b>"Tell me about your week."</b> Ghi bằng app Ghi âm của iPhone, đặt tên theo ngày. Nghe lại rồi đếm.</div>
+  const nextWk = addDays(wk, 7), NW = S.log["w"+nextWk] || {};
+  let h = `<div class="card"><h2>📈 Tuần này · ${esc(topicName())}</h2><div class="stats">
+      <div><b>${days}</b>ngày học</div><div><b>${b.length}</b>chunk tuần</div><div><b>${dueChunks().length}</b>chunk cũ đến hạn</div></div>
+      <div class="muted" style="margin-top:8px">Chunk Bank: 🟢 ${bc("G")} · 🟡 ${bc("Y")} · 🔴 ${bc("R")}. Tổng Green: <b>${S.chunks.filter(c=>c.status==="G").length}</b> / ${S.chunks.length}</div></div>
+    <div class="card"><h2>🗓 Chủ đề tuần sau</h2>
+      <input type="text" id="nextTopic" value="${esc(NW.topic||"")}" placeholder="Để trống: app tự chọn chủ đề chưa học" list="topicList2">
+      <datalist id="topicList2">${TOPICS.map(t=>`<option value="${esc(t.n)}">`).join("")}</datalist>
+      <div class="muted" style="margin-top:6px">Chunk 🔴🟡 tuần này sẽ tự quay lại trong từ khóa tuần sau (2–3 chunk mỗi lần).</div></div>
+    <div class="card"><h2>🎙 Ghi âm 60s (Day 7)</h2>
+      <div class="muted">Luôn cùng câu hỏi: <b>"Tell me about your week."</b> Ghi bằng app Ghi âm iPhone, đặt tên theo ngày. Nghe lại rồi đếm.</div>
       <div style="display:flex;gap:8px;margin-top:6px">
         <label class="f" style="flex:1;margin:0">Số lần khựng > 2s<input type="text" inputmode="numeric" id="recP" value="${rec.pauses??""}"></label>
         <label class="f" style="flex:1;margin:0">Số chunks đã dùng<input type="text" inputmode="numeric" id="recC" value="${rec.chunks??""}"></label></div>
       ${recs.length ? `<h3>Xu hướng</h3>${recs.map(([k,v])=>`<div class="muted">Tuần ${dm(k.slice(1))}: khựng <b>${v.rec.pauses??"–"}</b> · chunks <b>${v.rec.chunks??"–"}</b></div>`).join("")}
         <div class="muted" style="margin-top:4px">Sau 4 tuần: nghe lại bản tuần 1 và tuần 4 để so sánh.</div>` : ""}</div>
     <div class="card"><h2>❌ Lỗi đang theo dõi (${ms.length})</h2>
-      <div class="muted">3 lỗi mới nhất được gửi kèm từ khóa buổi tối. Hết mắc thì bấm ✓ đã sửa.</div>
+      <div class="muted">3 lỗi mới nhất được gửi kèm từ khóa các buổi nói. Hết mắc thì bấm ✓ đã sửa.</div>
       ${ms.length ? ms.map(m=>`<div class="step" style="align-items:center"><div class="txt" style="flex:1">${esc(m.text)} <span class="muted">· ${dm(m.date)}</span></div>
-        <button class="ok sm" data-fix="${m.id}">✓ đã sửa</button><button class="no sm" data-mdel="${m.id}">✕</button></div>`).join("") : `<div class="muted" style="margin-top:6px">Chưa có. Ghi ở bước feedback buổi tối.</div>`}
+        <button class="ok sm" data-fix="${m.id}">✓ đã sửa</button><button class="no sm" data-mdel="${m.id}">✕</button></div>`).join("") : `<div class="muted" style="margin-top:6px">Chưa có.</div>`}
       ${fixedN ? `<div class="muted" style="margin-top:6px">Đã sửa được: ${fixedN} lỗi</div>` : ""}</div>
-    <div class="card"><h2>✔ Tự kiểm tra (tối T7)</h2>
+    <div class="card"><h2>✔ Tự kiểm tra (Day 7)</h2>
       ${CHECKS.map((t,i)=>`<label class="step"><input type="checkbox" data-c="${i}" ${W.checks[i]?"checked":""}><div class="txt">${t}</div></label>`).join("")}
       <h3>📝 Ghi chú tuần</h3>
       <textarea id="notes" placeholder="Điều gì hiệu quả, điều gì cần đổi tuần sau...">${esc(W.notes)}</textarea>
@@ -593,16 +619,19 @@ function rMore(){
       <div class="muted">Dữ liệu chỉ nằm trên iPhone này. Nên sao lưu 1 lần/tuần (lưu vào Tệp/iCloud Drive).
       ${lastBk===null?"<b>Chưa sao lưu lần nào.</b>":`Lần cuối: ${lastBk} ngày trước.`}</div>
       <div class="row"><button id="exp">⬇️ Xuất file</button><button class="ghost" id="imp">⬆️ Nhập file</button></div></div>
-    <div class="card"><h2>ℹ️ Cách dùng nhanh</h2><ul class="list">
-      <li>Bấm nút <b>📋 Sói…</b> để copy từ khóa kèm chủ đề, chunks và lỗi gần đây, rồi dán vào ChatGPT.</li>
-      <li>Listening T3, T6: ChatGPT tạo bài, nghe bằng Google Translate. T5: nghe ở BBC/VOA, gửi ChatGPT prompt trước, transcript sau (2 tin nhắn).</li>
-      <li>Review, Free talk, Chủ Nhật: dùng nút <b>Copy prompt</b>.</li>
-      <li>Nói bằng nút 🎤 hoặc chế độ Voice của ChatGPT, không gõ.</li>
-      <li>Mỗi ngày tối đa <b>${LIMIT_INPUT} chunks</b> từ Reading/Listening và <b>${LIMIT_SPEAK} pattern</b> từ Speaking.</li>
-      <li>Chunk dùng đúng → <b>✓ dùng</b> (tính 1 lần/ngày). Dùng được vào 3 ngày khác nhau thì chunk được tính là đã thuộc.</li></ul></div>`;
+    <div class="card"><h2>ℹ️ Cách học (Weekly Cycle)</h2><ul class="list">
+      <li><b>1 chủ đề / tuần</b>, mỗi ngày một bối cảnh khác của chủ đề đó.</li>
+      <li><b>Chunk Bank 5–7 chunk</b>: Day 1 chọn 5, Day 2 thêm tối đa 2, từ Day 3 khóa. Ưu tiên chunk chức năng (F).</li>
+      <li>D1 Reading → D2 Listening + shadowing → D3 Retell 4/3/2 → D4 Situation → D5 Speak → D6 Mixed input → D7 Fluency challenge.</li>
+      <li>Buổi tối: nói ngắn để dùng lại chunk tuần (Situation hoặc phản xạ 3 giây).</li>
+      <li>Nhớ trước, xem sau. 🟢 chỉ khi tự bật ra; 2 buổi khác nhau → Green.</li>
+      <li>Feedback sau buổi nói, tối đa 2 sửa. Ưu tiên trôi chảy hơn ngữ pháp.</li>
+      <li>Chunk 🔴🟡 cũ và chunk 🟢 đến hạn tự được gửi kèm từ khóa.</li></ul></div>`;
   $("#tab-more").innerHTML = h;
   $("#tab-more").querySelectorAll("[data-c]").forEach(cb=>cb.onchange=()=>{ W.checks[cb.dataset.c]=cb.checked; save(); });
   $("#notes").onchange = e=>{ W.notes = e.target.value; save(); toast("Đã lưu ghi chú"); };
+  $("#nextTopic").onchange = e=>{ const v = e.target.value.trim(), k = "w"+nextWk;
+    S.log[k] = S.log[k] || {notes:"", checks:{}}; if(v) S.log[k].topic = v; else delete S.log[k].topic; save(); toast("Đã lưu chủ đề tuần sau"); };
   [["#recP","pauses"],["#recC","chunks"]].forEach(([s,k])=>{ $(s).onchange = e=>{ const v = e.target.value.trim();
     W.rec = W.rec || {}; if(v==="") delete W.rec[k]; else W.rec[k] = parseInt(v,10)||0; save(); toast("Đã lưu"); render(); }; });
   $("#tab-more").querySelectorAll("[data-fix]").forEach(b=>b.onclick=()=>{ const m=S.mistakes.find(x=>x.id===b.dataset.fix); if(m){ m.fixed=true; save(); toast("👍 Đã sửa được lỗi này"); render(); } });
@@ -611,8 +640,7 @@ function rMore(){
   $("#imp").onclick = ()=>$("#importFile").click();
 }
 function prevWeekNotes(){
-  const m = mondayOf(new Date()); m.setDate(m.getDate()-7);
-  const w = S.log["w"+ymd(m)];
+  const w = S.log["w"+addDays(thisWeek(), -7)];
   return w && w.notes ? `<div class="muted" style="margin-top:8px"><b>Tuần trước:</b><br>${esc(w.notes).replace(/\n/g,"<br>")}</div>` : "";
 }
 async function exportData(){
@@ -638,7 +666,7 @@ $("#importFile").onchange = async e=>{
 
 // ---------- Khởi động ----------
 let lastDay = TODAY();
-document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && TODAY()!==lastDay){ lastDay = TODAY(); render(); } });
+document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && TODAY()!==lastDay){ lastDay = TODAY(); revealed.clear(); render(); } });
 render();
 </script>
 </body></html>
