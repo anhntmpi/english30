@@ -61,24 +61,34 @@ label.f{display:block;font-size:13px;color:#475569;margin-top:8px}
 .stats div{background:#f8fafc;border-radius:8px;padding:8px}
 .stats b{display:block;font-size:20px;color:#1e3a8a}
 ul.list{padding-left:18px;font-size:14px}ul.list li{margin:3px 0}
-nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:repeat(4,1fr);padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e2e8f0;display:grid;grid-template-columns:repeat(5,1fr);padding-bottom:env(safe-area-inset-bottom)}
 nav button{background:none;color:#64748b;border-radius:0;padding:8px 0 6px;font-size:11px;font-weight:600}
 nav button span{display:block;font-size:20px}
 nav button.on{color:#1e3a8a}
 #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#111827;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
 #toast.on{opacity:1}
+.quote{background:linear-gradient(135deg,#1e3a8a,#3b82f6);color:#fff}
+.quote .qt{font-size:17px;font-weight:600;line-height:1.4;white-space:pre-wrap}
+.quote .qn{font-size:13px;opacity:.85;margin-top:4px;white-space:pre-wrap}
+.quote button{background:#ffffff26;color:#fff}
+.fav{background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 2px #0001;border-left:4px solid #f59e0b}
+.fav .qt{font-weight:600;white-space:pre-wrap}
+.fav .qn{font-size:13px;color:#475569;white-space:pre-wrap;margin-top:2px}
+.fav .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;color:#64748b}
 </style></head><body>
 <header><h1>English 30'</h1><div id="hdSub"></div></header>
 <main>
 <section id="tab-today"></section>
 <section id="tab-recall" hidden></section>
 <section id="tab-chunks" hidden></section>
+<section id="tab-favs" hidden></section>
 <section id="tab-more" hidden></section>
 </main>
 <nav>
 <button data-tab="today" class="on"><span>📅</span>Hôm nay</button>
 <button data-tab="recall"><span>🧠</span>Ôn tập</button>
 <button data-tab="chunks"><span>📚</span>Chunks</button>
+<button data-tab="favs"><span>⭐</span>Yêu thích</button>
 <button data-tab="more"><span>⚙️</span>Thêm</button>
 </nav>
 <div id="toast"></div>
@@ -108,7 +118,7 @@ const KEY = "english30-v1";
 let S = load();
 function load(){
   try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && Array.isArray(d.chunks)) return migrate(d); }catch(e){}
-  return {chunks:[], log:{}, mistakes:[], ver:2};
+  return {chunks:[], log:{}, mistakes:[], favs:[], ver:2};
 }
 // Dữ liệu cũ (đếm ngày dùng, chủ đề theo ngày) → dữ liệu mới (chủ đề theo tuần, Red/Yellow/Green)
 function migrate(d){
@@ -122,9 +132,14 @@ function migrate(d){
       c.gStage = 0;
       delete c.useDays; delete c.uses; delete c.mastered;
     }
-    if(!Array.isArray(c.hits)) c.hits = [];
     if(!c.due) c.due = addDays(c.date, 1);
+    // Chuẩn hóa để số đếm theo màu luôn khớp: Red không có lần tự bật, Yellow tối đa 1 (2 lần là đã Green)
+    if(!["R","Y","G"].includes(c.status)) c.status = "R";
+    c.hits = [...new Set(Array.isArray(c.hits) ? c.hits : [])];
+    if(c.status === "R") c.hits = [];
+    if(c.status === "Y" && c.hits.length > 1) c.hits = c.hits.slice(-1);
   });
+  if(!Array.isArray(d.favs)) d.favs = [];
   d.ver = 2;
   return d;
 }
@@ -188,11 +203,15 @@ function bankMsg(){
 }
 
 // 🟢 tự bật ra không cần gợi ý · 🟡 cần gợi ý / chậm · 🔴 không nhớ
+// Chấm lại trong cùng ngày: hoàn tác lần chấm trước của hôm nay, lần chấm cuối cùng mới được tính
 function mark(c, lv){
   const t = TODAY();
+  if(c.lastMark === t && c.lastLv === lv){ toast("Hôm nay đã chấm màu này rồi."); return; }
+  if(c.lastMark === t && c.prev) Object.assign(c, c.prev);
+  else c.prev = {status:c.status, hits:c.hits.slice(), gStage:c.gStage||0, due:c.due, forgot:c.forgot||0};
+  c.hits = c.hits.slice();
   if(lv === "G"){
     if(c.status === "G"){
-      if(c.lastMark === t && c.lastLv === "G"){ toast("Hôm nay đã tính rồi."); return; }
       c.gStage = Math.min((c.gStage||0)+1, GREEN_GAPS.length-1);
       c.due = addDays(t, GREEN_GAPS[c.gStage]);
       toast(`🟢 Vẫn nhớ. Ôn lại sau ${GREEN_GAPS[c.gStage]} ngày`);
@@ -203,6 +222,8 @@ function mark(c, lv){
       else { c.status = "Y"; c.due = addDays(t, 1); toast("Tự bật ra 1/2 buổi. Thêm 1 buổi khác nữa là Green"); }
     }
   } else if(lv === "Y"){
+    // Từ Green tụt xuống: phải tự bật ra lại ở 2 buổi mới lên Green
+    if(c.status === "G") c.hits = [];
     c.status = "Y"; c.gStage = 0; c.due = addDays(t, 1); toast("🟡 Ghi nhận. Ôn lại ngày mai");
   } else {
     c.status = "R"; c.hits = []; c.gStage = 0; c.due = addDays(t, 1); c.forgot = (c.forgot||0)+1; toast("🔴 Ghi nhận. Ôn lại ngày mai");
@@ -356,7 +377,7 @@ document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>go(b.dataset.ta
 function render(){
   const d = new Date();
   $("#hdSub").textContent = `${DAYN[d.getDay()]} ${pad(d.getDate())}/${pad(d.getMonth()+1)} · Day ${dayNo()} · ${topicName()}`;
-  ({today:rToday, recall:rRecall, chunks:rChunks, more:rMore})[tab]();
+  ({today:rToday, recall:rRecall, chunks:rChunks, favs:rFavs, more:rMore})[tab]();
 }
 
 // ---------- Hôm nay ----------
@@ -366,6 +387,7 @@ function rToday(){
   for(let i=0;i<7;i++){ const x=new Date(mon); x.setDate(mon.getDate()+i);
     h += `<div class="${i+1===dn?"on":""}"><b>D${i+1}</b>${DAYN[x.getDay()]} ${pad(x.getDate())}</div>`; }
   h += `</div>`;
+  h += favCard();
   h += `<div class="card"><h2>🎯 Chủ đề tuần này</h2>
     <input type="text" id="topic" value="${esc(topicName())}" list="topicList">
     <datalist id="topicList">${TOPICS.map(t=>`<option value="${esc(t.n)}">`).join("")}</datalist>
@@ -388,6 +410,8 @@ function rToday(){
   tp.onchange = ()=>{ const v = tp.value.trim(); if(v){ weekLog().topic = v; save(); } render(); };
   const nt = $("#newTopic"); if(nt) nt.onclick = ()=>{ weekLog().topic = suggestTopic(); save(); render(); };
   const cc = $("#cardCopy"); if(cc) cc.onclick = ()=>copy(P.card());
+  const fn = $("#favNext"); if(fn) fn.onclick = ()=>{ todayFav(true); render(); };
+  const fg = $("#favGo"); if(fg) fg.onclick = ()=>go("favs");
   bindCommon($("#tab-today"));
   $("#tab-today").querySelectorAll(".step input[type=checkbox]").forEach(cb=>cb.onchange=()=>{ log.done[cb.dataset.k]=cb.checked; save(); cb.closest(".step").classList.toggle("done",cb.checked); });
   $("#tab-today").querySelectorAll("[data-kw]").forEach(btn=>btn.onclick=()=>{
@@ -561,23 +585,38 @@ function rRecall(){
 <script>
 "use strict";
 // ---------- Chunks: tất cả, nhóm theo tuần ----------
+let chunkQuery = "";
+const chunkHay = c => (c.text+" "+(c.fn||"")+" "+(c.ex||"")).toLowerCase();
 function rChunks(){
-  let items = S.chunks.slice().sort((a,b)=>b.week.localeCompare(a.week) || a.date.localeCompare(b.date));
-  if(chunkFilter!=="all") items = items.filter(c=>c.status===chunkFilter);
-  const cnt = k => S.chunks.filter(c=>c.status===k).length;
-  let h = `<input type="search" id="q" placeholder="🔍 Tìm chunk..." style="margin:0 0 8px">
-    <div class="seg">${[["all",`Tất cả (${S.chunks.length})`],["R",`🔴 ${cnt("R")}`],["Y",`🟡 ${cnt("Y")}`],["G",`🟢 ${cnt("G")}`]].map(([k,n])=>`<button data-f="${k}" class="${chunkFilter===k?"on":""}">${n}</button>`).join("")}</div>`;
-  if(!items.length) h += `<div class="empty">Chưa có chunk nào.</div>`;
-  let cur = "";
-  items.forEach(c=>{ if(c.week!==cur){ cur=c.week; const t = (S.log["w"+cur]||{}).topic;
-    h += `<h3 class="muted" style="margin:10px 0 4px">Tuần ${dm(cur)}${t?" · "+esc(t):""}</h3>`; } h += chunkCard(c,true); });
+  const all = S.chunks.slice().sort((a,b)=>b.week.localeCompare(a.week) || a.date.localeCompare(b.date));
+  const items = chunkFilter==="all" ? all : all.filter(c=>c.status===chunkFilter);
+  let h = `<input type="search" id="q" placeholder="🔍 Tìm chunk..." value="${esc(chunkQuery)}" style="margin:0 0 8px">
+    <div class="seg">${["all","R","Y","G"].map(k=>`<button data-f="${k}" class="${chunkFilter===k?"on":""}">${k==="all"?"Tất cả":ICON[k]} (<span data-n="${k}">0</span>)</button>`).join("")}</div>
+    <div class="empty" id="cEmpty" hidden></div>`;
+  // Mỗi tuần một nhóm, để ẩn cả tiêu đề tuần khi không còn chunk nào khớp
+  let cur = null;
+  items.forEach(c=>{ if(c.week!==cur){ if(cur!==null) h += `</div>`; cur=c.week; const t = (S.log["w"+cur]||{}).topic;
+    h += `<div class="wgrp"><h3 class="muted" style="margin:10px 0 4px">Tuần ${dm(cur)}${t?" · "+esc(t):""}</h3>`; }
+    h += `<div data-cid="${c.id}">${chunkCard(c,true)}</div>`; });
+  if(cur!==null) h += `</div>`;
   $("#tab-chunks").innerHTML = h;
-  // Lọc tại chỗ, không vẽ lại ô tìm kiếm (để bàn phím iPhone không bị đóng)
-  const qi = $("#q");
-  qi.oninput = ()=>{ const v = qi.value.toLowerCase();
-    $("#tab-chunks").querySelectorAll(".chunk").forEach(el=>{ el.style.display = el.textContent.toLowerCase().includes(v) ? "" : "none"; }); };
-  $("#tab-chunks").querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ chunkFilter=b.dataset.f; render(); });
-  bindCommon($("#tab-chunks"));
+  // Lọc tại chỗ, không vẽ lại ô tìm kiếm (để bàn phím iPhone không bị đóng).
+  // Số trên các nút màu đếm theo đúng từ khóa đang tìm.
+  const root = $("#tab-chunks"), qi = $("#q");
+  const apply = ()=>{
+    const v = chunkQuery.toLowerCase(), match = all.filter(c=>!v || chunkHay(c).includes(v)), ids = new Set(match.map(c=>c.id));
+    root.querySelector('[data-n="all"]').textContent = match.length;
+    ["R","Y","G"].forEach(k=>{ root.querySelector(`[data-n="${k}"]`).textContent = match.filter(c=>c.status===k).length; });
+    root.querySelectorAll("[data-cid]").forEach(el=>{ el.hidden = !ids.has(el.dataset.cid); });
+    root.querySelectorAll(".wgrp").forEach(g=>{ g.hidden = !g.querySelector("[data-cid]:not([hidden])"); });
+    const shown = root.querySelectorAll("[data-cid]:not([hidden])").length, em = $("#cEmpty");
+    em.hidden = shown > 0;
+    em.textContent = !S.chunks.length ? "Chưa có chunk nào." : v ? "Không có chunk nào khớp." : "Không có chunk nào ở màu này.";
+  };
+  qi.oninput = ()=>{ chunkQuery = qi.value; apply(); };
+  apply();
+  root.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ chunkFilter=b.dataset.f; render(); });
+  bindCommon(root);
 }
 
 // ---------- Thêm: tiến độ, ghi âm, lỗi, tự kiểm tra, sao lưu ----------
@@ -663,6 +702,70 @@ $("#importFile").onchange = async e=>{
   }catch(err){ toast("File không hợp lệ"); }
   e.target.value = "";
 };
+
+// ---------- Câu yêu thích ----------
+// Mỗi ngày chọn ngẫu nhiên 1 câu, giữ nguyên cả ngày. Tránh lặp lại câu của hôm trước nếu có từ 2 câu.
+function todayFav(next){
+  const F = S.favs || [];
+  if(!F.length) return null;
+  const L = dayLog(TODAY());
+  let cur = F.find(f=>f.id===L.fav);
+  if(!cur || next){
+    const avoid = next && cur ? cur.id : (S.favLast||"");
+    const pool = F.length > 1 ? F.filter(f=>f.id!==avoid) : F;
+    cur = pool[Math.floor(Math.random()*pool.length)];
+    L.fav = cur.id; S.favLast = cur.id; save();
+  }
+  return cur;
+}
+function favCard(){
+  const f = todayFav();
+  if(!f) return `<div class="card quote"><h2>⭐ Câu hôm nay</h2>
+    <div class="qn">Chưa có câu yêu thích. Thêm ở tab ⭐ Yêu thích, mỗi ngày app sẽ hiện ngẫu nhiên 1 câu ở đây.</div>
+    <div class="row"><button class="sm" id="favGo">+ Thêm câu</button></div></div>`;
+  return `<div class="card quote"><h2>⭐ Câu hôm nay</h2><div class="qt">${esc(f.text)}</div>${f.note?`<div class="qn">${esc(f.note)}</div>`:""}
+    <div class="row">${S.favs.length>1?`<button class="sm" id="favNext">🎲 Câu khác</button>`:""}<button class="sm" id="favGo">Xem tất cả (${S.favs.length})</button></div></div>`;
+}
+let favEdit = null;
+function rFavs(){
+  const F = (S.favs||[]).slice().sort((a,b)=>b.date.localeCompare(a.date) || (b.t||0)-(a.t||0));
+  const e = favEdit ? F.find(f=>f.id===favEdit) : null;
+  let h = `<div class="card"><h2>${e?"✏️ Sửa câu":"⭐ Thêm câu yêu thích"}</h2>
+    <textarea id="favText" style="min-height:80px" placeholder="Gõ hoặc dán câu bạn thích...">${esc(e?.text)}</textarea>
+    <input type="text" id="favNote" value="${esc(e?.note)}" placeholder="Ghi chú: nghĩa, nguồn, khi nào dùng (không bắt buộc)">
+    <div class="row"><button id="favSave" style="flex:1">${e?"Lưu thay đổi":"Lưu"}</button>
+    ${e?`<button class="ghost" id="favCancel">Hủy</button>`:`<button class="ghost" id="favPaste">📋 Dán</button>`}</div>
+    ${e?"":`<div class="muted" style="margin-top:6px">Dán nhiều dòng cùng lúc thì mỗi dòng thành 1 câu (khi để trống ô ghi chú).</div>`}</div>`;
+  h += `<input type="search" id="fq" placeholder="🔍 Tìm trong ${F.length} câu..." style="margin:0 0 8px">`;
+  h += F.length ? F.map(f=>`<div class="fav" data-fid="${f.id}"><div class="qt">${esc(f.text)}</div>${f.note?`<div class="qn">${esc(f.note)}</div>`:""}
+      <div class="meta"><span>${dm(f.date)}</span><span><button class="ghost sm" data-fcopy="${f.id}">📋</button> <button class="ghost sm" data-fedit="${f.id}">Sửa</button> <button class="danger sm" data-fdel="${f.id}">Xóa</button></span></div></div>`).join("")
+    : `<div class="empty">Chưa có câu nào.</div>`;
+  const root = $("#tab-favs"); root.innerHTML = h;
+  const ta = $("#favText"), no = $("#favNote");
+  $("#favSave").onclick = ()=>{
+    const text = ta.value.trim(), note = no.value.trim();
+    if(!text){ toast("Nhập câu trước"); return; }
+    if(e){ e.text = text; e.note = note; favEdit = null; save(); toast("Đã lưu"); render(); return; }
+    // Nhiều dòng và không có ghi chú: mỗi dòng 1 câu. Bỏ câu trùng.
+    const lines = note ? [text] : text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const have = new Set(S.favs.map(f=>f.text.toLowerCase()));
+    let n = 0;
+    lines.forEach(s=>{ if(have.has(s.toLowerCase())) return; have.add(s.toLowerCase());
+      S.favs.push({id:uid(), text:s, note, date:TODAY(), t:Date.now()+n}); n++; });
+    save(); render();
+    toast(n ? `Đã thêm ${n} câu` : "Câu này đã có trong danh sách");
+  };
+  const fc = $("#favCancel"); if(fc) fc.onclick = ()=>{ favEdit = null; render(); };
+  const fp = $("#favPaste"); if(fp) fp.onclick = async ()=>{ try{ ta.value = await navigator.clipboard.readText(); ta.focus(); }catch(err){ toast("Không đọc được clipboard. Bấm giữ ô trên → Dán."); } };
+  root.querySelectorAll("[data-fedit]").forEach(b=>b.onclick=()=>{ favEdit = b.dataset.fedit; render(); window.scrollTo(0,0); });
+  root.querySelectorAll("[data-fcopy]").forEach(b=>b.onclick=async ()=>{ const f = S.favs.find(x=>x.id===b.dataset.fcopy);
+    try{ await navigator.clipboard.writeText(f.text); toast("Đã copy"); }catch(err){ toast("Không copy được"); } });
+  root.querySelectorAll("[data-fdel]").forEach(b=>b.onclick=()=>{ if(confirm("Xóa câu này?")){
+    S.favs = S.favs.filter(x=>x.id!==b.dataset.fdel); if(favEdit===b.dataset.fdel) favEdit = null; save(); render(); } });
+  const fq = $("#fq");
+  fq.oninput = ()=>{ const v = fq.value.toLowerCase();
+    root.querySelectorAll("[data-fid]").forEach(el=>{ el.hidden = !el.textContent.toLowerCase().includes(v); }); };
+}
 
 // ---------- Khởi động ----------
 let lastDay = TODAY();
