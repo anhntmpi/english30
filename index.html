@@ -89,7 +89,7 @@ nav button.on{color:#1e3a8a}
 <button data-tab="recall"><span>🧠</span>Ôn tập</button>
 <button data-tab="chunks"><span>📚</span>Chunks</button>
 <button data-tab="favs"><span>⭐</span>Yêu thích</button>
-<button data-tab="more"><span>⚙️</span>Thêm</button>
+<button data-tab="more"><span>📊</span>Tiến độ</button>
 </nav>
 <div id="toast"></div>
 <input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -106,7 +106,7 @@ function addDays(s, n){ const d = new Date(s+"T00:00"); d.setDate(d.getDate()+n)
 const DAYN = ["CN","T2","T3","T4","T5","T6","T7"];
 const dm = s => s ? `${s.slice(8)}/${s.slice(5,7)}` : "";
 const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove("on"),2000); }
+function toast(m, ms = 2000){ const t=$("#toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toast.h); toast.h=setTimeout(()=>t.classList.remove("on"),ms); }
 async function copy(text){
   try{ await navigator.clipboard.writeText(text); }
   catch(e){ const a=document.createElement("textarea"); a.value=text; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); }
@@ -115,10 +115,12 @@ async function copy(text){
 
 // ---------- Lưu trữ ----------
 const KEY = "english30-v1";
+// Spaced repetition: khoảng cách ôn theo bậc (ngày). 🟢 lên 1 bậc, 🟡 lùi 1 bậc, 🔴 về bậc đầu.
+const INTERVALS = [1, 3, 7, 14, 30];
 let S = load();
 function load(){
   try{ const d = JSON.parse(localStorage.getItem(KEY)); if(d && Array.isArray(d.chunks)) return migrate(d); }catch(e){}
-  return {chunks:[], log:{}, mistakes:[], favs:[], ver:2};
+  return {chunks:[], log:{}, mistakes:[], favs:[], ver:3};
 }
 // Dữ liệu cũ (đếm ngày dùng, chủ đề theo ngày) → dữ liệu mới (chủ đề theo tuần, Red/Yellow/Green)
 function migrate(d){
@@ -138,9 +140,18 @@ function migrate(d){
     c.hits = [...new Set(Array.isArray(c.hits) ? c.hits : [])];
     if(c.status === "R") c.hits = [];
     if(c.status === "Y" && c.hits.length > 1) c.hits = c.hits.slice(-1);
+    // v2 → v3: gStage (Green 7/21/60 ngày) → stage theo INTERVALS, thêm số lần ôn / nhớ được
+    if(c.stage === undefined){
+      const g = c.gStage || 0;
+      c.stage = c.status === "G" ? Math.min(2+g, INTERVALS.length-1) : 0;
+      c.recalls = c.status === "G" ? 2+g : c.hits.length;
+      c.reviews = c.recalls + (c.forgot||0);
+      if(c.prev){ Object.assign(c.prev, {stage:c.stage, reviews:c.reviews, recalls:c.recalls}); delete c.prev.gStage; }
+      delete c.gStage;
+    }
   });
   if(!Array.isArray(d.favs)) d.favs = [];
-  d.ver = 2;
+  d.ver = 3;
   return d;
 }
 function save(){ localStorage.setItem(KEY, JSON.stringify(S)); }
@@ -148,7 +159,6 @@ if(navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
 // ---------- Tuần, chủ đề, Chunk Bank ----------
 const BANK_FIRST = 5, BANK_MAX = 7;          // Day 1: 5 chunk, Day 2: tối đa 7, từ Day 3 khóa
-const GREEN_GAPS = [7, 21, 60];              // Green: ôn lại tuần +1, tuần +4, rồi ~2 tháng sau
 const ST = {R:"Red", Y:"Yellow", G:"Green"};
 const ICON = {G:"🟢", Y:"🟡", R:"🔴"};
 const dayNo = (d = new Date()) => (d.getDay()+6)%7+1;   // T2 = Day 1 ... CN = Day 7
@@ -184,9 +194,17 @@ const bank = () => S.chunks.filter(c=>c.week===thisWeek());
 const isDue = c => c.week < thisWeek() && (c.due||"") <= TODAY();
 const dueChunks = () => S.chunks.filter(isDue).sort((a,b)=>a.due.localeCompare(b.due));
 // Chunk cũ đưa lại vào tuần này: ưu tiên Red, rồi Yellow, rồi Green đến hạn
+const RANK = {R:0, Y:1, G:2};
 function recycle(n = 3){
-  const rank = {R:0, Y:1, G:2};
-  return S.chunks.filter(isDue).sort((a,b)=>rank[a.status]-rank[b.status] || a.due.localeCompare(b.due)).slice(0,n);
+  return S.chunks.filter(isDue).sort((a,b)=>RANK[a.status]-RANK[b.status] || a.due.localeCompare(b.due)).slice(0,n);
+}
+// Warm-up (Pimsleur): 5 chunk đã học trước đó. Chunk cũ đến hạn → chunk cũ 🔴🟡 → chunk tuần này đã ôn ít nhất 1 lần.
+function warmup(n = 5){
+  const pick = recycle(n), ids = new Set(pick.map(c=>c.id));
+  const more = arr => arr.forEach(c=>{ if(pick.length < n && !ids.has(c.id)){ pick.push(c); ids.add(c.id); } });
+  more(S.chunks.filter(c=>c.week < thisWeek() && c.status !== "G").sort((a,b)=>RANK[a.status]-RANK[b.status]));
+  more(bank().filter(c=>c.date < TODAY()).sort((a,b)=>RANK[a.status]-RANK[b.status]));
+  return pick;
 }
 // Số chỗ còn lại trong Chunk Bank hôm nay
 function quota(){
@@ -203,31 +221,36 @@ function bankMsg(){
 }
 
 // 🟢 tự bật ra không cần gợi ý · 🟡 cần gợi ý / chậm · 🔴 không nhớ
-// Chấm lại trong cùng ngày: hoàn tác lần chấm trước của hôm nay, lần chấm cuối cùng mới được tính
-function mark(c, lv){
-  const t = TODAY();
-  if(c.lastMark === t && c.lastLv === lv){ toast("Hôm nay đã chấm màu này rồi."); return; }
+// Chấm lại trong cùng ngày: hoàn tác lần chấm trước của hôm nay, lần chấm cuối cùng mới được tính.
+// Màu (mức thuộc): tự bật ra ở 2 buổi khác nhau → Green. Ngày ôn tiếp theo: theo bậc INTERVALS.
+function mark(c, lv, quiet){
+  const t = TODAY(), say = m => { if(!quiet) toast(m); };
+  if(c.lastMark === t && c.lastLv === lv){ say("Hôm nay đã chấm màu này rồi."); return; }
   if(c.lastMark === t && c.prev) Object.assign(c, c.prev);
-  else c.prev = {status:c.status, hits:c.hits.slice(), gStage:c.gStage||0, due:c.due, forgot:c.forgot||0};
+  else c.prev = {status:c.status, hits:c.hits.slice(), stage:c.stage||0, due:c.due, forgot:c.forgot||0, reviews:c.reviews||0, recalls:c.recalls||0};
   c.hits = c.hits.slice();
+  c.reviews = (c.reviews||0) + 1;
+  const st = c.stage || 0;
+  let msg;
   if(lv === "G"){
-    if(c.status === "G"){
-      c.gStage = Math.min((c.gStage||0)+1, GREEN_GAPS.length-1);
-      c.due = addDays(t, GREEN_GAPS[c.gStage]);
-      toast(`🟢 Vẫn nhớ. Ôn lại sau ${GREEN_GAPS[c.gStage]} ngày`);
-    } else {
+    c.recalls = (c.recalls||0) + 1;
+    c.stage = Math.min(st+1, INTERVALS.length-1);
+    if(c.status === "G") msg = "🟢 Vẫn nhớ.";
+    else {
       if(!c.hits.includes(t)) c.hits.push(t);
-      if(c.hits.length >= 2){ c.status = "G"; c.gStage = 0; c.due = addDays(t, GREEN_GAPS[0]);
-        toast(`🟢 "${c.text}" lên Green. Ôn lại sau 1 tuần`); }
-      else { c.status = "Y"; c.due = addDays(t, 1); toast("Tự bật ra 1/2 buổi. Thêm 1 buổi khác nữa là Green"); }
+      if(c.hits.length >= 2){ c.status = "G"; msg = `🟢 "${c.text}" lên Green.`; }
+      else { c.status = "Y"; msg = "Tự bật ra 1/2 buổi. Thêm 1 buổi khác nữa là Green."; }
     }
   } else if(lv === "Y"){
     // Từ Green tụt xuống: phải tự bật ra lại ở 2 buổi mới lên Green
     if(c.status === "G") c.hits = [];
-    c.status = "Y"; c.gStage = 0; c.due = addDays(t, 1); toast("🟡 Ghi nhận. Ôn lại ngày mai");
+    c.status = "Y"; c.stage = Math.max(st-1, 0); msg = "🟡 Ghi nhận.";
   } else {
-    c.status = "R"; c.hits = []; c.gStage = 0; c.due = addDays(t, 1); c.forgot = (c.forgot||0)+1; toast("🔴 Ghi nhận. Ôn lại ngày mai");
+    c.status = "R"; c.hits = []; c.stage = 0; c.forgot = (c.forgot||0)+1; msg = "🔴 Ghi nhận.";
   }
+  const gap = INTERVALS[c.stage];
+  c.due = addDays(t, gap);
+  say(`${msg} Ôn lại ${gap===1 ? "ngày mai" : `sau ${gap} ngày`}`);
   c.lastMark = t; c.lastLv = lv; save();
 }
 
@@ -237,33 +260,90 @@ const activeMistakes = () => (S.mistakes||[]).filter(m=>!m.fixed).sort((a,b)=>b.
 // ---------- Nội dung bài học ----------
 const list = arr => arr.map(c=>`"${c.text}"`).join(", ");
 const bankList = () => list(bank()) || "(none yet)";
-const oldLine = () => { const r = recycle(); return r.length ? `Also recycle these older chunks: ${list(r)}.` : ""; };
 const FEEDBACK = () => `Feedback only at the end, never interrupt me. Use this format, short:
 Flow / Connection / Chunk reuse (list exactly which of these I used by myself, without prompts: ${bankList()}) / Naturalness.
 Then at most 2 corrections, each with a more natural version.`;
 const CHUNK_FORMAT = `Format each chunk on one line exactly like this, no numbering:
 chunk | function (in Vietnamese) | example sentence | F or T`;
 
+// ---------- Pimsleur: ngữ cảnh chung cho mọi prompt ----------
+const LEVEL = "My level: B1–B2 (target: B2 listening, B1+ speaking). Keep the English understandable at this level.";
+const withVi = arr => arr.map(c=>`"${c.text}"${c.fn?` (${c.fn})`:""}`).join(", ");
+// Chủ đề tuần · bối cảnh hôm nay · chunk tuần · chunk đã học trước đó
+function ctxLines(prev = recycle()){
+  return [`Weekly topic: ${topicName()}`, `Today's situation: ${ctxOf()}`,
+    `Weekly Active Chunks: ${withVi(bank()) || "(none yet)"}`,
+    `Previously learned chunks: ${withVi(prev) || "(none yet)"}`];
+}
+const ctxBlock = prev => ctxLines(prev).join("\n");
+const NO_REVEAL = "Ask ONE thing at a time and wait for my answer. NEVER show a model answer or the target chunk before I answer.";
+// Session Summary: khung cố định để app đọc lại được (tab Hôm nay → Dán kết quả)
+const SUM_LABELS = {type:"Session type", topic:"Topic and context", done:"Completed exercises", ok:"Chunks successfully recalled",
+  need:"Chunks requiring further practice", err:"Important mistakes", fix:"Corrected expressions", next:"Recommended chunks for future review"};
+const SUMMARY = type => `At the very end, write a SESSION SUMMARY as text inside ONE code block, exactly in this format (one line per label, items separated by " ; ", write chunks exactly as in my lists above):
+SESSION SUMMARY
+${SUM_LABELS.type}: ${type}
+${SUM_LABELS.topic}: ...
+${SUM_LABELS.done}: ...
+${SUM_LABELS.ok}: chunk ; chunk
+${SUM_LABELS.need}: chunk ; chunk
+${SUM_LABELS.err}: what I said → better version ; ...
+${SUM_LABELS.fix}: ...
+${SUM_LABELS.next}: chunk ; chunk`;
+
+// Sói Situation – Pimsleur Mode. nVar: số tình huống ở bước 4; twist: cách đổi bối cảnh
+function situationPrompt(nVar, twist){
+  const wu = warmup();
+  return `SÓI SITUATION · PIMSLEUR MODE. You are my English speaking tutor.
+${LEVEL}
+${ctxBlock(wu)}
+Follow these 5 steps in order. ${NO_REVEAL}
+STEP 1 – Warm-up: review ${wu.length ? `these ${wu.length} previously learned chunks: ${list(wu)}` : "the weekly chunks"}. For each one, give me ONLY the Vietnamese meaning or a short situation in Vietnamese. I say the English expression. Then confirm or show the correct chunk.
+STEP 2 – Situation practice: exactly 5 practical situations about today's situation. One at a time. Describe each in Vietnamese, 1–3 sentences. Each should need one of the Weekly Active Chunks, but don't tell me which. I answer in English by myself.
+STEP 3 – Feedback right after each of my answers, short: grammar accuracy, naturalness, collocations, sentence construction. Then one natural B1–B2 model answer, with the useful chunk(s) in bold. No long grammar explanations.
+STEP 4 – Contextual variation: ${nVar} new situations reusing the same Weekly Active Chunks, each with a different context, person or purpose${twist ? ` (${twist})` : ""}. I build a new answer myself. Same feedback as step 3.
+STEP 5 – Delayed recall: come back to the chunks I struggled with or needed help with in any step. Give only the Vietnamese meaning or situation, no hints. I say the English chunk.`;
+}
+// Sói Speak – Pimsleur Mode
+function speakPrompt(){
+  const all = bank().concat(recycle());
+  return `SÓI SPEAK · PIMSLEUR MODE. Voice conversation, 5–8 minutes. You are my English conversation partner.
+${LEVEL}
+${ctxBlock()}
+- Quick response: ask short questions; I answer spontaneously.
+- Follow-up questions: build each next question on what I just said.
+- Response variation: sometimes ask me to say the same idea in a different way.
+- Chunk reuse: create natural chances for me to use: ${list(all) || "(no chunks yet)"}. Don't tell me which chunk to use.
+- Keep the conversation natural. Do NOT correct me during the conversation.
+- Debrief when I say "stop" or after about 8 minutes: fluency, naturalness, grammar, collocations; list exactly which chunks I used by myself, without prompts; at most 3 corrections, each with a more natural version.`;
+}
+
 const P = {
   pick: () => `From the text above, suggest 8 reusable chunks for everyday speaking. Mark each one F (functional, works in any topic, e.g. "The thing is...", "I'd rather... than...") or T (specific to "${topicName()}"). Prefer F: I will keep 3-4 F and 1-2 T.
 ${CHUNK_FORMAT}`,
-  retell: () => `Weekly topic: ${topicName()}. I will retell what I read and heard this week 3 times with the same content: 90 seconds, then 60 seconds, then 45 seconds.
+  retell: () => `${LEVEL}\n${ctxBlock()}\nI will retell what I read and heard this week 3 times with the same content: 90 seconds, then 60 seconds, then 45 seconds.
 Before each round say "Round N, go" and wait for me. Don't interrupt or correct between rounds.
 Try to make me use these chunks: ${bankList()}.
 After round 3: say if round 3 flowed better than round 1, then:
 ${FEEDBACK()}`,
-  reflex: () => `3-second reflex drill. My chunks: ${bankList()}${recycle().length ? ", " + list(recycle()) : ""}.
-Give me 8 very short everyday situations (1 sentence each), one at a time. Mix contexts, not only "${topicName()}". Don't tell me which chunk to use.
+  reflex: () => `3-second reflex drill.
+${LEVEL}
+${ctxBlock()}
+Give me 8 very short everyday situations (1 sentence each), one at a time. Each should need one of the weekly or previously learned chunks. Mix contexts, not only "${topicName()}". Don't tell me which chunk to use.
 I must answer in about 3 seconds with one sentence using a suitable chunk. After each answer: ✓, or one line with a more natural version.
 At the end, list the chunks I never used.`,
-  realListen: () => `You are my English listening coach (target: B2 listening, B1+ speaking). Weekly topic: ${topicName()}.
+  realListen: () => `You are my English listening coach.
+${LEVEL}
+${ctxBlock()}
 I just listened to a real audio clip (BBC/VOA) twice without reading. In my NEXT message I will paste its transcript. Don't repeat it back.
 STEP 1: Ask 1 main-idea, 2 detail and 1 inference question, ONE AT A TIME. After each answer: Correct / Partly / Wrong + short evidence.
 STEP 2: Show me any of my weekly chunks that appear (or a close variant): ${bankList()}. Do NOT give me new chunks.
 STEP 3: Ask me to retell the clip in 45-60 seconds using at least 2 weekly chunks.
 STEP 4: ${FEEDBACK()}
 Reply only "OK, paste the transcript." now.`,
-  fluency: () => `Fluency challenge. Weekly topic: ${topicName()}.
+  fluency: () => `Fluency challenge.
+${LEVEL}
+${ctxBlock()}
 Ask me one big open question about this topic. I will speak 1-2 minutes without stopping. Then ask 2 unexpected follow-up questions, one at a time.
 ${FEEDBACK()}
 Finally rate each weekly chunk: 🟢 used naturally / 🟡 used with effort or after a hint / 🔴 not used.`,
@@ -271,16 +351,14 @@ Finally rate each weekly chunk: 🟢 used naturally / 🟡 used with effort or a
 ${bank().map(c=>`- ${c.text} (${c.fn||""})${c.ex?" — "+c.ex:""}`).join("\n") || "(empty)"}`
 };
 
-// Đoạn copy kèm từ khóa: chủ đề tuần + bối cảnh hôm nay + chunks
+// Đoạn copy kèm từ khóa: chủ đề tuần + bối cảnh hôm nay + chunk tuần + chunk đã học + hướng dẫn bài
+const mistakeLine = () => { const ms = activeMistakes().slice(0,3); return ms.length ? `Watch my recent mistakes: ${ms.map(m=>m.text).join("; ")}` : ""; };
 function kwText(kw, blk){
-  const L = [kw, `Weekly topic: ${topicName()}`, `Today's situation: ${ctxOf()}`];
+  if(blk.pim) return [kw, blk.pim(), mistakeLine(), SUMMARY(blk.pimType)].filter(Boolean).join("\n");
+  const L = [kw, LEVEL, ctxBlock()];
   const ex = blk.extra ? blk.extra() : "";
   if(ex) L.push(ex);
-  if(blk.speak){
-    const ms = activeMistakes().slice(0,3);
-    if(ms.length) L.push(`Watch my recent mistakes: ${ms.map(m=>m.text).join("; ")}`);
-    L.push(FEEDBACK());
-  }
+  if(blk.speak){ L.push(mistakeLine()); L.push(FEEDBACK()); }
   return L.filter(Boolean).join("\n");
 }
 const AUDIO = [
@@ -294,7 +372,8 @@ const R_BANK = ["0–3'","Warm-up: Ôn tập → Chunk Bank. Nói câu mới tr�
 const R_DUE  = ["0–3'","Warm-up: Ôn tập → Chunk cũ đến hạn. Nói câu mới trước khi lật.",null,"recall-due"];
 const R_NIGHT = ["0–2'","Nhớ lại Chunk Bank, không nhìn ghi chú.",null,"recall-bank"];
 
-const D1 = {tag:["DAY 1 · READING","r"], kw:["Sói CI"], extra:()=>oldLine(),
+const D1 = {tag:["DAY 1 · READING","r"], kw:["Sói CI"],
+  extra:()=>`Write the text at B1–B2 level and naturally reuse the previously learned chunks.`,
   note:"Tạo Chunk Bank và Weekly Practice Card cho cả tuần.", steps:[
   R_DUE,
   ["3–9'","Copy từ khóa (đã kèm chủ đề tuần và bối cảnh). Đọc, không tra từ, trả lời câu hỏi.",null],
@@ -302,7 +381,7 @@ const D1 = {tag:["DAY 1 · READING","r"], kw:["Sói CI"], extra:()=>oldLine(),
   ["13–15'","Retell 30–60s bằng giọng nói, dùng ≥ 2 chunks.",null]
 ]};
 const D2 = {tag:["DAY 2 · LISTENING","l"], kw:["Sói listening"], gt:true,
-  extra:()=>`Include these weekly chunks naturally in the dialogue: ${bankList()}. ${oldLine()}`, steps:[
+  extra:()=>`Write the dialogue at B1–B2 level. Include the Weekly Active Chunks and previously learned chunks naturally.`, steps:[
   R_BANK,
   ["3–9'","Copy từ khóa. Dán bài nghe vào Google Translate, bấm 🔊. Nghe 2 lượt không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết), rồi trả lời câu hỏi.",null],
   ["9–13'",`Shadowing: nghe lại và nhại theo 3–5 câu có chứa chunk tuần, đúng ngữ điệu. Nếu thật đáng, thêm tối đa ${BANK_MAX-BANK_FIRST} chunk (hôm nay là ngày cuối được thêm).`,null,"add"],
@@ -313,20 +392,21 @@ const D3 = {tag:["DAY 3 · RETELLING","o"], steps:[
   ["3–12'","Kể lại 3 lần cùng nội dung bài đọc + bài nghe: 90s → 60s → 45s (kỹ thuật 4/3/2). Không ngừng để sửa.",P.retell],
   ["12–15'","Ghi lỗi chính. Chunk nào tự bật ra không cần gợi ý → chấm 🟢.",null,"mistake"]
 ]};
-const D4 = {tag:["DAY 4 · SITUATION","s"], kw:["Sói Situation"], speak:true,
-  extra:()=>`Give me 5 short situations within this topic, one at a time, each in a different context. Each one should need one of these chunks: ${bankList()}. ${oldLine()} Start the first situation with one line and wait for my answer.`, steps:[
+const SIT_STEP = "Copy từ khóa (Pimsleur Mode). ChatGPT dẫn 5 bước: nhớ lại 5 chunk cũ → 5 tình huống tiếng Việt → feedback từng câu → tình huống mới cùng chunk → nhớ lại chunk khó. Tự nói câu trả lời trước khi xem đáp án.";
+const SUM_STEP = "Cuối buổi ChatGPT viết khung SESSION SUMMARY (chưa thấy thì nhắn \"Please write the SESSION SUMMARY\"). Copy khung đó từ ChatGPT, dán vào ô Kết quả buổi bên dưới: app tự chấm chunk và lưu lỗi.";
+const D4 = {tag:["DAY 4 · SITUATION","s"], kw:["Sói Situation"], pimType:"Sói Situation",
+  pim:()=>situationPrompt(3), steps:[
   R_BANK,
-  ["3–12'","Copy từ khóa. 5 tình huống ngắn, từng cái một, nói bằng giọng, trả lời trong 3–5 giây.",null],
-  ["12–15'","Đọc feedback (≤ 2 sửa). Ghi lỗi chính. Chấm chunk vừa tự dùng.",null,"mistake"]
+  ["3–12'",SIT_STEP,null],
+  ["12–15'",SUM_STEP,null,"mistake"]
 ]};
-const D5 = {tag:["DAY 5 · SPEAK","c"], kw:["Sói speak"], speak:true,
-  extra:()=>`Voice conversation, 5-8 minutes. Create chances for me to use: ${bankList()}${recycle().length ? ", " + list(recycle()) : ""}.`, steps:[
+const D5 = {tag:["DAY 5 · SPEAK","c"], kw:["Sói speak"], pimType:"Sói Speak", pim:speakPrompt, steps:[
   R_BANK,
-  ["3–11'","Copy từ khóa, bật Voice mode của ChatGPT. Nói chuyện 5–8 phút, không dừng lại để nghĩ ngữ pháp.",null],
-  ["11–15'","Xem phần Chunk reuse: chunk nào ChatGPT liệt kê là bạn tự dùng → chấm 🟢. Ghi lỗi chính.",null,"mistake"]
+  ["3–11'","Copy từ khóa (Pimsleur Mode), bật Voice mode của ChatGPT. Nói chuyện 5–8 phút: trả lời nhanh, follow-up, diễn đạt lại. Không dừng lại để nghĩ ngữ pháp. Nói \"stop\" để nhận debrief.",null],
+  ["11–15'",SUM_STEP,null,"mistake"]
 ]};
 const D6 = {tag:["DAY 6 · MIXED INPUT","r"], kw:["Sói CI","Sói listening"], gt:true, audio:true,
-  extra:()=>`New context, same topic. Recycle the weekly chunks in this new context: ${bankList()}. ${oldLine()}`,
+  extra:()=>`New context, same topic, B1–B2 level. Recycle the Weekly Active Chunks and previously learned chunks in this new context.`,
   note:"Bối cảnh mới, cùng chủ đề. Không thêm chunk mới. Có thể thay bằng 1 bài audio thật (BBC/VOA).", steps:[
   R_BANK,
   ["3–10'","Copy 1 từ khóa (Reading hoặc Listening), hoặc nghe 1 bài BBC/VOA và dùng prompt audio thật.",null],
@@ -336,12 +416,13 @@ const D6 = {tag:["DAY 6 · MIXED INPUT","r"], kw:["Sói CI","Sói listening"], g
 const D7 = {tag:["DAY 7 · FLUENCY CHALLENGE","o"], steps:[
   ["0–2'","Không ôn trước. Thử xem chunk nào tự bật ra.",null],
   ["2–10'","Nói tự do 1–2 phút + 2 câu follow-up bất ngờ. Cuối buổi ChatGPT chấm từng chunk 🟢🟡🔴.",P.fluency],
-  ["10–15'","🎙 Ghi âm 60s (app Ghi âm iPhone), luôn cùng câu: \"Tell me about your week.\" Ghi số lần khựng và số chunks vào tab Thêm.",null,"more"]
+  ["10–15'","🎙 Ghi âm 60s (app Ghi âm iPhone), luôn cùng câu: \"Tell me about your week.\" Ghi số lần khựng và số chunks vào tab Tiến độ.",null,"more"]
 ]};
-const NIGHT_S = extra => ({tag:["SITUATION","s"], kw:["Sói Situation"], speak:true, extra, steps:[
+// Buổi tối: Pimsleur Mode rút gọn (bước 4 chỉ 2 tình huống). twist: cách đổi bối cảnh ở bước 4
+const NIGHT_S = twist => ({tag:["SITUATION","s"], kw:["Sói Situation"], pimType:"Sói Situation", pim:()=>situationPrompt(2, twist), steps:[
   R_NIGHT,
-  ["2–10'","Copy từ khóa. Roleplay 5 lượt bằng giọng nói, bắt đầu trả lời trong 3–5 giây.",null],
-  ["10–13'","Đọc feedback (≤ 2 sửa), ghi lỗi chính. Chấm chunk vừa tự dùng.",null,"mistake"]
+  ["2–10'",SIT_STEP,null],
+  ["10–13'",SUM_STEP,null,"mistake"]
 ]});
 const NIGHT_REFLEX = {tag:["PHẢN XẠ 3 GIÂY","s"], steps:[
   R_NIGHT,
@@ -351,14 +432,14 @@ const NIGHT_REFLEX = {tag:["PHẢN XẠ 3 GIÂY","s"], steps:[
 const NIGHT_REVIEW = {tag:["WEEKLY REVIEW","x"], steps:[
   ["0–5'","Ôn Chunk Bank lần cuối, chấm 🟢🟡🔴 theo kết quả Fluency Challenge. Chunk 🔴🟡 sẽ tự quay lại các tuần sau.",null,"recall-bank"],
   ["5–10'","Làm bảng tự kiểm tra tuần, viết ghi chú.",null,"more"],
-  ["10–12'","Chọn chủ đề tuần sau (tab Thêm).",null,"more"]
+  ["10–12'","Chọn chủ đề tuần sau (tab Tiến độ).",null,"more"]
 ]};
 const PLAN = {
-  1:{noon:D1, night:NIGHT_S(()=>`Make me use these new chunks: ${bankList()}.`)},
-  2:{noon:D2, night:NIGHT_S(()=>`Make me use: ${bankList()}.`)},
-  3:{noon:D3, night:NIGHT_S(()=>`Make me use: ${bankList()}.`)},
+  1:{noon:D1, night:NIGHT_S()},
+  2:{noon:D2, night:NIGHT_S()},
+  3:{noon:D3, night:NIGHT_S()},
   4:{noon:D4, night:NIGHT_REFLEX},
-  5:{noon:D5, night:NIGHT_S(()=>`Same topic, but change one thing: the other person disagrees with me, or I need to be more polite, or my first choice is not available. Make me use: ${bankList()}.`)},
+  5:{noon:D5, night:NIGHT_S("the other person disagrees with me, or I need to be more polite, or my first choice is not available")},
   6:{noon:D6, night:NIGHT_REFLEX},
   7:{noon:D7, night:NIGHT_REVIEW}
 };
@@ -423,6 +504,14 @@ function rToday(){
     const [part,i] = btn.dataset.copy.split(":"); const blk = part==="n"?plan.noon:plan.night;
     copy(blk.steps[+i][2]());
   });
+  $("#tab-today").querySelectorAll("[data-sumpaste]").forEach(btn=>btn.onclick=async ()=>{
+    const ta = $(`[data-sum="${btn.dataset.sumpaste}"]`);
+    try{ ta.value = await navigator.clipboard.readText(); }catch(e){ toast("Không đọc được clipboard. Bấm giữ ô trên → Dán."); }
+  });
+  $("#tab-today").querySelectorAll("[data-sumgo]").forEach(btn=>btn.onclick=()=>{
+    const part = btn.dataset.sumgo, blk = part==="n"?plan.noon:plan.night;
+    applySummary($(`[data-sum="${part}"]`).value, part, blk.pimType, log);
+  });
   $("#tab-today").querySelectorAll("[data-minput]").forEach(mi=>{
     const add = ()=>{ const v = mi.value.trim(); if(!v) return;
       (S.mistakes = S.mistakes||[]).push({id:uid(), text:v, date:TODAY(), fixed:false}); save(); toast("Đã lưu lỗi. Lần nói sau ChatGPT sẽ nhắc."); render(); };
@@ -447,15 +536,60 @@ function block(title, b, part, log){
     if(s[3]==="recall-due") h += `<button class="ghost sm" data-act="recall-due">🧠 Chunk cũ đến hạn (${dueChunks().length})</button>`;
     if(s[3]==="recall-bank") h += `<button class="ghost sm" data-act="recall-bank">🧠 Ôn Chunk Bank (${bank().length})</button>`;
     if(s[3]==="add" && quota()>0) h += `<button class="ghost sm" data-act="add">+ Thêm chunk</button>`;
-    if(s[3]==="more") h += `<button class="ghost sm" data-act="more">📝 Mở tab Thêm</button>`;
+    if(s[3]==="more") h += `<button class="ghost sm" data-act="more">📊 Mở tab Tiến độ</button>`;
     if(s[3]==="mistake"){
       const tm = (S.mistakes||[]).filter(m=>m.date===TODAY());
+      const ss = (log.sessions||[]).filter(x=>x.part===part);
+      if(b.pim) h += `</div><div style="margin-top:6px"><label class="f" style="margin:0">📥 Kết quả buổi (SESSION SUMMARY)</label>
+        <textarea data-sum="${part}" placeholder="Dán khung SESSION SUMMARY ChatGPT gửi cuối buổi" style="min-height:64px"></textarea>
+        <div class="row" style="margin-top:4px"><button class="sm" data-sumgo="${part}">Đọc kết quả</button><button class="ghost sm" data-sumpaste="${part}">📋 Dán</button></div>
+        ${ss.map(x=>`<div class="muted" style="margin-top:4px">✅ ${esc(x.type)}: 🟢 ${x.ok.length} · 🟡 ${x.need.length} · lỗi ${x.err}</div>`).join("")}
+        <div class="muted" style="margin-top:8px">Hoặc tự ghi lỗi:</div>`;
       h += `</div><div style="margin-top:6px"><div style="display:flex;gap:6px"><input type="text" data-minput placeholder="VD: 'discuss about' → 'discuss'" style="margin:0"><button class="sm">Lưu lỗi</button></div>
         ${tm.map(m=>`<div class="muted" style="margin-top:4px">❌ ${esc(m.text)}</div>`).join("")}</div><div>`;
     }
     h += `</div></div></div>`;
   });
   return h + `</div>`;
+}
+// ---------- Kết quả buổi: đọc SESSION SUMMARY từ ChatGPT ----------
+function parseSummary(text){
+  const out = {}, keys = Object.entries(SUM_LABELS);
+  String(text||"").split(/\r?\n/).forEach(line=>{
+    const l = line.replace(/^[\s>*#\-•]+/,"").replace(/\*\*/g,"");
+    for(const [k,lab] of keys){
+      const m = l.match(new RegExp("^"+lab.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\s*:\\s*(.*)$","i"));
+      if(m){ out[k] = m[1].trim(); break; }
+    }
+  });
+  return out;
+}
+const splitItems = s => String(s||"").split(/\s*;\s*/).map(x=>x.trim()).filter(x=>x && !/^(none|n\/a|-|\.\.\.|không có)\.?$/i.test(x));
+const normChunk = s => s.toLowerCase().replace(/[“”"'‘’()]/g,"").replace(/\.\.\.|…/g," ").replace(/[^a-z0-9+ ]/g," ").replace(/\s+/g," ").trim();
+// Tìm chunk trong dữ liệu khớp với một mục ChatGPT ghi lại
+function findChunk(item){
+  const n = normChunk(item.split(/\s[—–-]\s|\s\(/)[0]); if(!n) return null;
+  const cands = S.chunks.map(c=>({c, k:normChunk(c.text)})).filter(x=>x.k);
+  return (cands.find(x=>x.k===n) || cands.filter(x=>n.includes(x.k) || x.k.includes(n)).sort((a,b)=>b.k.length-a.k.length)[0] || {}).c || null;
+}
+function applySummary(text, part, type, log){
+  const r = parseSummary(text);
+  if(r.ok===undefined && r.need===undefined && r.err===undefined){ toast("Không thấy khung SESSION SUMMARY. Hãy dán đúng phần ChatGPT gửi cuối buổi."); return; }
+  const ok = new Set(), need = new Set(), miss = [];
+  splitItems(r.ok).forEach(x=>{ const c = findChunk(x); c ? ok.add(c) : miss.push(x); });
+  splitItems(r.need).forEach(x=>{ const c = findChunk(x); if(c){ need.add(c); ok.delete(c); } });
+  // Nhớ được → 🟢; cần luyện thêm (cần gợi ý / chậm) → 🟡
+  ok.forEach(c=>mark(c, "G", true));
+  need.forEach(c=>mark(c, "Y", true));
+  const errs = splitItems(r.err), have = new Set((S.mistakes||[]).filter(m=>!m.fixed).map(m=>m.text.toLowerCase()));
+  let nErr = 0;
+  errs.forEach(e=>{ if(have.has(e.toLowerCase())) return; have.add(e.toLowerCase());
+    (S.mistakes = S.mistakes||[]).push({id:uid(), text:e, date:TODAY(), fixed:false}); nErr++; });
+  log.sessions = (log.sessions||[]).filter(x=>x.part!==part);
+  log.sessions.push({part, type:type||r.type||"Session", topic:r.topic||"", ok:[...ok].map(c=>c.id), need:[...need].map(c=>c.id), err:nErr, next:splitItems(r.next), t:Date.now()});
+  log.done[part+"2"] = true;
+  save(); render();
+  toast(`Đã chấm 🟢 ${ok.size} · 🟡🔴 ${need.size} chunk, lưu ${nErr} lỗi${miss.length?`. Không khớp: ${miss.join(", ")}`:""}`, 4000);
 }
 function bindCommon(root){
   root.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
@@ -474,10 +608,12 @@ function marks(c){
   const t = c.lastMark===TODAY() ? c.lastLv : "";
   return ["G","Y","R"].map(lv=>`<button class="mk sm ${t===lv?"on":""}" data-mk="${c.id}:${lv}" title="${ST[lv]}">${ICON[lv]}</button>`).join("");
 }
+// Ôn lần cuối · lần tới (chunk tuần cũ) · nhớ được / số lần ôn
+const srsInfo = c => (c.lastMark?` · ôn ${dm(c.lastMark)}`:"") + (c.week<thisWeek()?` · lần tới ${dm(c.due)}`:"") + (c.reviews?` · nhớ ${c.recalls||0}/${c.reviews}`:"");
 function chunkCard(c, withMark){
   return `<div class="chunk s${c.status}"><div class="ct"><span class="dot ${c.status}"></span>${esc(c.text)}${c.kind?`<span class="kind ${c.kind}">${c.kind==="F"?"chức năng":"chủ đề"}</span>`:""}</div>
     ${c.fn?`<div class="cf">${esc(c.fn)}</div>`:""}${c.ex?`<div class="ce">${esc(c.ex)}</div>`:""}
-    <div class="meta"><span>${ST[c.status]} · tuần ${dm(c.week)}${c.week<thisWeek()?` · ôn ${dm(c.due)}`:""}${c.status!=="G"&&c.hits.length?` · tự bật ${c.hits.length}/2`:""}</span>
+    <div class="meta"><span>${ST[c.status]} · tuần ${dm(c.week)}${srsInfo(c)}${c.status!=="G"&&c.hits.length?` · tự bật ${c.hits.length}/2`:""}</span>
     <span>${withMark?marks(c)+" ":""}<button class="ghost sm" data-edit="${c.id}">Sửa</button></span></div></div>`;
 }
 </script>
@@ -544,7 +680,7 @@ function openForm(id){
   };
 }
 function newChunk(text,fn,ex,kind){
-  return {id:uid(), text, fn:fn||"", ex:ex||"", kind:kind==="T"?"T":"F", date:TODAY(), week:thisWeek(), status:"R", hits:[], gStage:0, due:addDays(TODAY(),1)};
+  return {id:uid(), text, fn:fn||"", ex:ex||"", kind:kind==="T"?"T":"F", date:TODAY(), week:thisWeek(), status:"R", hits:[], stage:0, reviews:0, recalls:0, due:addDays(TODAY(),1)};
 }
 function parseBulk(t){
   return t.split(/\r?\n/).map(l=>l.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,"").replace(/\*\*/g,"").trim()).filter(l=>l.includes("|"))
@@ -565,7 +701,7 @@ function rRecall(){
   let h = `<div class="seg">${[["bank","Chunk Bank"],["due","Chunk cũ đến hạn"],["red","Red/Yellow"]].map(([k,n])=>`<button data-r="${k}" class="${recallMode===k?"on":""}">${n}</button>`).join("")}</div>
     <div class="tip">Nhìn <b>chức năng</b>, tự nói ra chunk và đặt 1 câu mới (bối cảnh khác) <b>trước</b> khi lật. Rồi chấm:<br>
     🟢 tự bật ra, không cần gợi ý · 🟡 cần gợi ý hoặc chậm · 🔴 không nhớ.<br>
-    Tự bật ra ở <b>2 buổi khác nhau</b> → Green. Green vẫn được ôn lại sau 1 tuần, 3 tuần, 2 tháng.</div>
+    Tự bật ra ở <b>2 buổi khác nhau</b> → Green. Lịch ôn: 1 → 3 → 7 → 14 → 30 ngày; 🟡 lùi 1 bậc, 🔴 về 1 ngày.</div>
     <h3 style="margin:0 0 8px">${esc(set.title)} · ${set.items.length}</h3>`;
   if(!set.items.length) h += `<div class="empty">${recallMode==="due" ? "Không có chunk cũ nào đến hạn. 👍" : "Chưa có chunk nào ở đây."}</div>`;
   set.items.forEach(c=>{
@@ -574,7 +710,7 @@ function rRecall(){
       <div class="cf"><b>Gợi ý:</b> ${esc(c.fn || "(không có chức năng, thử nhớ từ chữ đầu: "+c.text.slice(0,2)+"…)")}</div>
       ${open ? `<div class="ct" style="margin-top:4px">${esc(c.text)}</div>${c.ex?`<div class="ce">${esc(c.ex)}</div>`:""}`
              : `<div class="hide" data-show="${c.id}">👆 Chạm để lật</div>`}
-      <div class="meta"><span><span class="dot ${c.status}"></span>${ST[c.status]}${c.status!=="G"&&c.hits.length?` · tự bật ${c.hits.length}/2`:""}</span><span>${marks(c)}</span></div></div>`;
+      <div class="meta"><span><span class="dot ${c.status}"></span>${ST[c.status]}${c.status!=="G"&&c.hits.length?` · tự bật ${c.hits.length}/2`:""}${c.reviews?` · nhớ ${c.recalls||0}/${c.reviews}`:""}</span><span>${open ? marks(c) : `<span class="muted">Nói ra trước, lật rồi chấm</span>`}</span></div></div>`;
   });
   $("#tab-recall").innerHTML = h;
   $("#tab-recall").querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{ recallMode=b.dataset.r; revealed.clear(); render(); });
@@ -619,7 +755,7 @@ function rChunks(){
   bindCommon(root);
 }
 
-// ---------- Thêm: tiến độ, ghi âm, lỗi, tự kiểm tra, sao lưu ----------
+// ---------- Tiến độ: thống kê tuần, kết quả buổi, ghi âm, lỗi, tự kiểm tra, sao lưu ----------
 const CHECKS = ["Tự dùng được ≥ 4 chunk của tuần mà không nhìn ghi chú","Nói liên tục 60–90s về chủ đề tuần","Xử lý được câu follow-up bất ngờ","Diễn đạt lại được khi thiếu từ, không dịch từ tiếng Việt"];
 function rMore(){
   const wk = thisWeek(), W = weekLog(wk), mon = wk;
@@ -630,9 +766,18 @@ function rMore(){
   const recs = Object.entries(S.log).filter(([k,v])=>k[0]==="w" && v.rec && (v.rec.pauses!==undefined || v.rec.chunks!==undefined)).sort((a,b)=>a[0].localeCompare(b[0])).slice(-6);
   const ms = activeMistakes(), fixedN = (S.mistakes||[]).filter(m=>m.fixed).length;
   const nextWk = addDays(wk, 7), NW = S.log["w"+nextWk] || {};
+  // Kết quả buổi (SESSION SUMMARY đã dán) trong tuần này
+  const sess = Object.entries(S.log).filter(([k,v])=>k[0]!=="w" && k>=wk && k<nextWk && Array.isArray(v.sessions)).flatMap(([,v])=>v.sessions);
+  const nSit = sess.filter(x=>/situation/i.test(x.type)).length, nSpk = sess.filter(x=>/speak/i.test(x.type)).length;
+  const rv = b.reduce((n,c)=>n+(c.reviews||0),0), rc = b.reduce((n,c)=>n+(c.recalls||0),0);
+  const nextRev = [...new Set(sess.flatMap(x=>x.next||[]))];
   let h = `<div class="card"><h2>📈 Tuần này · ${esc(topicName())}</h2><div class="stats">
       <div><b>${days}</b>ngày học</div><div><b>${b.length}</b>chunk tuần</div><div><b>${dueChunks().length}</b>chunk cũ đến hạn</div></div>
-      <div class="muted" style="margin-top:8px">Chunk Bank: 🟢 ${bc("G")} · 🟡 ${bc("Y")} · 🔴 ${bc("R")}. Tổng Green: <b>${S.chunks.filter(c=>c.status==="G").length}</b> / ${S.chunks.length}</div></div>
+      <div class="muted" style="margin-top:8px">Chunk Bank: 🟢 ${bc("G")} · 🟡 ${bc("Y")} · 🔴 ${bc("R")}. Tổng Green: <b>${S.chunks.filter(c=>c.status==="G").length}</b> / ${S.chunks.length}</div>
+      <h3>📥 Kết quả buổi tuần này</h3>
+      <div class="muted">Đã dán kết quả: Situation <b>${nSit}</b> buổi · Speak <b>${nSpk}</b> buổi.
+        Chunk tuần nhớ được: <b>${rv ? `${rc}/${rv} lần (${Math.round(rc*100/rv)}%)` : "chưa ôn"}</b>.</div>
+      ${nextRev.length ? `<div class="muted" style="margin-top:4px">ChatGPT đề xuất ôn lại: <b>${nextRev.map(esc).join(", ")}</b></div>` : ""}</div>
     <div class="card"><h2>🗓 Chủ đề tuần sau</h2>
       <input type="text" id="nextTopic" value="${esc(NW.topic||"")}" placeholder="Để trống: app tự chọn chủ đề chưa học" list="topicList2">
       <datalist id="topicList2">${TOPICS.map(t=>`<option value="${esc(t.n)}">`).join("")}</datalist>
@@ -663,8 +808,9 @@ function rMore(){
       <li><b>Chunk Bank 5–7 chunk</b>: Day 1 chọn 5, Day 2 thêm tối đa 2, từ Day 3 khóa. Ưu tiên chunk chức năng (F).</li>
       <li>D1 Reading → D2 Listening + shadowing → D3 Retell 4/3/2 → D4 Situation → D5 Speak → D6 Mixed input → D7 Fluency challenge.</li>
       <li>Buổi tối: nói ngắn để dùng lại chunk tuần (Situation hoặc phản xạ 3 giây).</li>
-      <li>Nhớ trước, xem sau. 🟢 chỉ khi tự bật ra; 2 buổi khác nhau → Green.</li>
-      <li>Feedback sau buổi nói, tối đa 2 sửa. Ưu tiên trôi chảy hơn ngữ pháp.</li>
+      <li>Nhớ trước, xem sau. 🟢 chỉ khi tự bật ra; 2 buổi khác nhau → Green. Lịch ôn 1 → 3 → 7 → 14 → 30 ngày, quên thì về lại 1 ngày.</li>
+      <li>Situation / Speak dùng Pimsleur Mode. Cuối buổi dán SESSION SUMMARY vào app để tự chấm chunk và lưu lỗi.</li>
+      <li>Feedback: Situation nhận xét ngay sau từng câu, kèm 1 câu mẫu B1–B2. Speak không sửa giữa chừng, debrief cuối buổi tối đa 3 sửa. Các buổi khác nhận xét cuối buổi, tối đa 2 sửa. Ưu tiên trôi chảy hơn ngữ pháp.</li>
       <li>Chunk 🔴🟡 cũ và chunk 🟢 đến hạn tự được gửi kèm từ khóa.</li></ul></div>`;
   $("#tab-more").innerHTML = h;
   $("#tab-more").querySelectorAll("[data-c]").forEach(cb=>cb.onchange=()=>{ W.checks[cb.dataset.c]=cb.checked; save(); });
