@@ -811,7 +811,7 @@ function rMore(){
   const scRow = (n,v) => v===undefined ? "" : `<div><b>${v}</b>${n}</div>`;
   let h = nav + `<div class="card"><h2>📈 ${isCur?"Tuần này":"Tuần "+dm(wk)} · ${esc(wkTopic)}</h2><div class="stats">
       <div><b>${days}</b>ngày học</div><div><b>${b.length}</b>chunk tuần</div>${isCur?`<div><b>${dueChunks().length}</b>chunk cũ đến hạn</div>`:""}</div>
-      <div class="muted" style="margin-top:8px">Chunk Bank: 🟢 ${bc("G")} · 🟡 ${bc("Y")} · 🔴 ${bc("R")}. Tổng Green: <b>${S.chunks.filter(c=>c.status==="G").length}</b> / ${S.chunks.length}</div>
+      <div class="muted" style="margin-top:8px">Chunk Bank: 🟢 ${bc("G")} · 🟡 ${bc("Y")} · 🔴 ${bc("R")}. <br>Tất cả các tuần: 🟢 <b>${S.chunks.filter(c=>c.status==="G").length}</b> / ${S.chunks.length} chunk (tính cả các tuần trước)</div>
       <h3>📥 Kết quả buổi tuần này</h3>
       <div class="muted">Đã dán kết quả: Situation <b>${nSit}</b> buổi · Speak <b>${nSpk}</b> buổi.
         Chunk tuần nhớ được: <b>${rv ? `${rc}/${rv} lần (${Math.round(rc*100/rv)}%)` : "chưa ôn"}</b>.</div>
