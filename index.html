@@ -405,18 +405,18 @@ const D5 = {tag:["DAY 5 · SPEAK","c"], kw:["Sói speak"], pimType:"Sói Speak",
   ["3–11'","Copy từ khóa (Pimsleur Mode), bật Voice mode của ChatGPT. Nói chuyện 5–8 phút: trả lời nhanh, follow-up, diễn đạt lại. Không dừng lại để nghĩ ngữ pháp. Nói \"stop\" để nhận debrief.",null],
   ["11–15'",SUM_STEP,null,"mistake"]
 ]};
-const D6 = {tag:["DAY 6 · MIXED INPUT","r"], kw:["Sói CI","Sói listening"], gt:true, audio:true,
+const D6 = {tag:["DAY 6 · MIXED INPUT","r"], kw:["Sói CI"], audio:true,
   extra:()=>`New context, same topic, B1–B2 level. Recycle the Weekly Active Chunks and previously learned chunks in this new context.`,
   note:"Bối cảnh mới, cùng chủ đề. Không thêm chunk mới. Có thể thay bằng 1 bài audio thật (BBC/VOA).", steps:[
   R_BANK,
-  ["3–10'","Copy 1 từ khóa (Reading hoặc Listening), hoặc nghe 1 bài BBC/VOA và dùng prompt audio thật.",null],
+  ["3–10'","Đọc bài từ khóa Sói CI, hoặc nghe 1 bài BBC/VOA và dùng prompt audio thật.",null],
   ["10–13'","Tìm lại chunk tuần trong bài, đọc/nhại lại câu đó thành tiếng.",null],
   ["13–15'","Retell 60s, dùng ≥ 3 chunks.",null]
 ]};
 const D7 = {tag:["DAY 7 · FLUENCY CHALLENGE","o"], steps:[
   ["0–2'","Không ôn trước. Thử xem chunk nào tự bật ra.",null],
   ["2–10'","Nói tự do 1–2 phút + 2 câu follow-up bất ngờ. Cuối buổi ChatGPT chấm từng chunk 🟢🟡🔴.",P.fluency],
-  ["10–15'","🎙 Ghi âm 60s (app Ghi âm iPhone), luôn cùng câu: \"Tell me about your week.\" Ghi số lần khựng và số chunks vào tab Tiến độ.",null,"more"]
+  ["10–15'","🎙 Ghi âm 60s (app Ghi âm iPhone), luôn cùng câu: \"Tell me about your week.\" Nghe lại, ghi số chunks đã dùng vào tab Tiến độ.",null,"more"]
 ]};
 // Buổi tối: Pimsleur Mode rút gọn (bước 4 chỉ 2 tình huống). twist: cách đổi bối cảnh ở bước 4
 const NIGHT_S = twist => ({tag:["SITUATION","s"], kw:["Sói Situation"], pimType:"Sói Situation", pim:()=>situationPrompt(2, twist), steps:[
@@ -763,7 +763,7 @@ function rMore(){
   const b = bank(), bc = k => b.filter(c=>c.status===k).length;
   const lastBk = S.lastBackup ? Math.floor((Date.now()-S.lastBackup)/864e5) : null;
   const rec = W.rec || {};
-  const recs = Object.entries(S.log).filter(([k,v])=>k[0]==="w" && v.rec && (v.rec.pauses!==undefined || v.rec.chunks!==undefined)).sort((a,b)=>a[0].localeCompare(b[0])).slice(-6);
+  const recs = Object.entries(S.log).filter(([k,v])=>k[0]==="w" && v.rec && v.rec.chunks!==undefined).sort((a,b)=>a[0].localeCompare(b[0])).slice(-6);
   const ms = activeMistakes(), fixedN = (S.mistakes||[]).filter(m=>m.fixed).length;
   const nextWk = addDays(wk, 7), NW = S.log["w"+nextWk] || {};
   // Kết quả buổi (SESSION SUMMARY đã dán) trong tuần này
@@ -785,9 +785,8 @@ function rMore(){
     <div class="card"><h2>🎙 Ghi âm 60s (Day 7)</h2>
       <div class="muted">Luôn cùng câu hỏi: <b>"Tell me about your week."</b> Ghi bằng app Ghi âm iPhone, đặt tên theo ngày. Nghe lại rồi đếm.</div>
       <div style="display:flex;gap:8px;margin-top:6px">
-        <label class="f" style="flex:1;margin:0">Số lần khựng > 2s<input type="text" inputmode="numeric" id="recP" value="${rec.pauses??""}"></label>
         <label class="f" style="flex:1;margin:0">Số chunks đã dùng<input type="text" inputmode="numeric" id="recC" value="${rec.chunks??""}"></label></div>
-      ${recs.length ? `<h3>Xu hướng</h3>${recs.map(([k,v])=>`<div class="muted">Tuần ${dm(k.slice(1))}: khựng <b>${v.rec.pauses??"–"}</b> · chunks <b>${v.rec.chunks??"–"}</b></div>`).join("")}
+      ${recs.length ? `<h3>Xu hướng</h3>${recs.map(([k,v])=>`<div class="muted">Tuần ${dm(k.slice(1))}: chunks <b>${v.rec.chunks??"–"}</b></div>`).join("")}
         <div class="muted" style="margin-top:4px">Sau 4 tuần: nghe lại bản tuần 1 và tuần 4 để so sánh.</div>` : ""}</div>
     <div class="card"><h2>❌ Lỗi đang theo dõi (${ms.length})</h2>
       <div class="muted">3 lỗi mới nhất được gửi kèm từ khóa các buổi nói. Hết mắc thì bấm ✓ đã sửa.</div>
@@ -817,7 +816,7 @@ function rMore(){
   $("#notes").onchange = e=>{ W.notes = e.target.value; save(); toast("Đã lưu ghi chú"); };
   $("#nextTopic").onchange = e=>{ const v = e.target.value.trim(), k = "w"+nextWk;
     S.log[k] = S.log[k] || {notes:"", checks:{}}; if(v) S.log[k].topic = v; else delete S.log[k].topic; save(); toast("Đã lưu chủ đề tuần sau"); };
-  [["#recP","pauses"],["#recC","chunks"]].forEach(([s,k])=>{ $(s).onchange = e=>{ const v = e.target.value.trim();
+  [["#recC","chunks"]].forEach(([s,k])=>{ $(s).onchange = e=>{ const v = e.target.value.trim();
     W.rec = W.rec || {}; if(v==="") delete W.rec[k]; else W.rec[k] = parseInt(v,10)||0; save(); toast("Đã lưu"); render(); }; });
   $("#tab-more").querySelectorAll("[data-fix]").forEach(b=>b.onclick=()=>{ const m=S.mistakes.find(x=>x.id===b.dataset.fix); if(m){ m.fixed=true; save(); toast("👍 Đã sửa được lỗi này"); render(); } });
   $("#tab-more").querySelectorAll("[data-mdel]").forEach(b=>b.onclick=()=>{ if(confirm("Xóa lỗi này?")){ S.mistakes=S.mistakes.filter(x=>x.id!==b.dataset.mdel); save(); render(); } });
