@@ -380,67 +380,67 @@ const AUDIO = [
 ];
 
 // step: [time, text, promptFn?, action?]
-const R_BANK = ["0–3'","Warm-up: Ôn tập → Chunk Bank. Nói câu mới trước khi lật, rồi chấm 🟢🟡🔴.",null,"recall-bank"];
-const R_DUE  = ["0–3'","Warm-up: Ôn tập → Chunk cũ đến hạn. Nói câu mới trước khi lật.",null,"recall-due"];
-const R_NIGHT = ["0–2'","Nhớ lại Chunk Bank, không nhìn ghi chú.",null,"recall-bank"];
+const R_BANK = ["0–5'","Warm-up: Ôn tập → Chunk Bank. Nói câu mới trước khi lật, rồi chấm 🟢🟡🔴.",null,"recall-bank"];
+const R_DUE  = ["0–5'","Warm-up: Ôn tập → Chunk cũ đến hạn. Nói câu mới trước khi lật.",null,"recall-due"];
+const R_NIGHT = ["0–3'","Nhớ lại Chunk Bank, không nhìn ghi chú.",null,"recall-bank"];
 
 const D1 = {tag:["DAY 1 · READING","r"], kw:["Sói CI"],
-  extra:()=>`Write the text at B1–B2 level and naturally reuse the previously learned chunks.`,
+  extra:()=>`Write the text at B1–B2 level, 150–200 words, and naturally reuse the previously learned chunks. After the text, ask exactly 3 questions (1 main idea, 2 details), one at a time, and wait for each answer.`,
   note:"Tạo Chunk Bank và Weekly Practice Card cho cả tuần.", steps:[
   R_DUE,
-  ["3–9'","Copy từ khóa (đã kèm chủ đề tuần và bối cảnh). Đọc, không tra từ, trả lời câu hỏi.",null],
-  ["9–13'",`Chọn ${BANK_FIRST} chunks: 3–4 chức năng (F) + 1–2 chủ đề (T). Mỗi chunk viết 1 câu về chính bạn.`,P.pick,"add"],
-  ["13–15'","Retell 30–60s bằng giọng nói, dùng ≥ 2 chunks.",null]
+  ["5–13'","Copy từ khóa (đã kèm chủ đề tuần và bối cảnh). Đọc, không tra từ, trả lời 3 câu hỏi.",null],
+  ["13–19'",`Chọn ${BANK_FIRST} chunks: 3–4 chức năng (F) + 1–2 chủ đề (T). Mỗi chunk viết 1 câu về chính bạn.`,P.pick,"add"],
+  ["19–22'","Retell 30–60s bằng giọng nói, dùng ≥ 2 chunks.",null]
 ]};
 const D2 = {tag:["DAY 2 · LISTENING","l"], kw:["Sói listening"], gt:true,
-  extra:()=>`Write the dialogue at B1–B2 level. Include the Weekly Active Chunks and previously learned chunks naturally.`, steps:[
+  extra:()=>`Write the dialogue at B1–B2 level. Include the Weekly Active Chunks and previously learned chunks naturally. The dialogue must be 100–130 words, plain text only (no questions, no titles) so I can paste it into a text-to-speech tool. Then wait: after I say I have listened, ask exactly 3 questions (1 main idea, 2 details), one at a time. This is a listening session, not a speaking session: do NOT write a SESSION SUMMARY or any scores.`, steps:[
   R_BANK,
-  ["3–9'","Copy từ khóa. Dán bài nghe vào Google Translate, bấm 🔊. Nghe 2 lượt không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết), rồi trả lời câu hỏi.",null],
-  ["9–13'",`Shadowing: nghe lại và nhại theo 3–5 câu có chứa chunk tuần, đúng ngữ điệu. Nếu thật đáng, thêm tối đa ${BANK_MAX-BANK_FIRST} chunk (hôm nay là ngày cuối được thêm).`,null,"add"],
-  ["13–15'","Retell 45–60s, dùng ≥ 2 chunks.",null]
+  ["5–13'","Copy từ khóa, dán vào ChatGPT để tạo bài nghe. Copy phần hội thoại (không copy câu hỏi) dán vào Google Translate, bấm 🔊. Nghe 2 lượt không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết), rồi nhắn \"listened\" và trả lời 3 câu hỏi của ChatGPT.",null],
+  ["13–18'","Shadowing 2 câu có chứa chunk tuần. Mỗi câu: nghe → nhại ngay 2 lần → nói lại không nghe. Kết quả: 2 câu nhại trơn, đúng ngữ điệu. Câu nào còn vấp thì ghi vào ô Lưu lỗi bên dưới (VD: \"câu → chỗ vấp\").",null,"mistake"],
+  ["18–20'",`Tùy chọn: nếu thật đáng, thêm tối đa ${BANK_MAX-BANK_FIRST} chunk từ bài nghe (hôm nay là ngày cuối được thêm). Không kịp thì bỏ qua.`,null,"add"]
 ]};
 const D3 = {tag:["DAY 3 · RETELLING","o"], steps:[
   R_BANK,
-  ["3–12'","Kể lại 3 lần cùng nội dung bài đọc + bài nghe: 90s → 60s → 45s (kỹ thuật 4/3/2). Không ngừng để sửa.",P.retell],
-  ["12–15'","Ghi lỗi chính. Chunk nào tự bật ra không cần gợi ý → chấm 🟢.",null,"mistake"]
+  ["5–15'","Kể lại 3 lần cùng nội dung bài đọc + bài nghe: 90s → 60s → 45s (kỹ thuật 4/3/2). Không ngừng để sửa.",P.retell],
+  ["15–20'","Ghi lỗi chính. Chunk nào tự bật ra không cần gợi ý → chấm 🟢.",null,"mistake"]
 ]};
 const SIT_STEP = "Copy từ khóa (Pimsleur Mode). ChatGPT dẫn 5 bước: nhớ lại 5 chunk cũ → 5 tình huống tiếng Việt → feedback từng câu → tình huống mới cùng chunk → nhớ lại chunk khó. Tự nói câu trả lời trước khi xem đáp án.";
 const SUM_STEP = "Cuối buổi ChatGPT viết khung SESSION SUMMARY (chưa thấy thì nhắn \"Please write the SESSION SUMMARY\"). Copy khung đó từ ChatGPT, dán vào ô Kết quả buổi bên dưới: app tự chấm chunk và lưu lỗi.";
 const D4 = {tag:["DAY 4 · SITUATION","s"], kw:["Sói Situation"], pimType:"Sói Situation",
   pim:()=>situationPrompt(3), steps:[
   R_BANK,
-  ["3–12'",SIT_STEP,null],
-  ["12–15'",SUM_STEP,null,"mistake"]
+  ["5–20'",SIT_STEP,null],
+  ["20–23'",SUM_STEP,null,"mistake"]
 ]};
 const D5 = {tag:["DAY 5 · SPEAK","c"], kw:["Sói speak"], pimType:"Sói Speak", pim:speakPrompt, steps:[
   R_BANK,
-  ["3–11'","Copy từ khóa (Pimsleur Mode), bật Voice mode của ChatGPT. Nói chuyện 5–8 phút: trả lời nhanh, follow-up, diễn đạt lại. Không dừng lại để nghĩ ngữ pháp. Nói \"stop\" để nhận debrief.",null],
-  ["11–15'",SUM_STEP,null,"mistake"]
+  ["5–15'","Copy từ khóa (Pimsleur Mode), bật Voice mode của ChatGPT. Nói chuyện 5–8 phút: trả lời nhanh, follow-up, diễn đạt lại. Không dừng lại để nghĩ ngữ pháp. Nói \"stop\" để nhận debrief.",null],
+  ["15–20'",SUM_STEP,null,"mistake"]
 ]};
 const D6 = {tag:["DAY 6 · MIXED INPUT","r"], kw:["Sói CI"], audio:true,
-  extra:()=>`New context, same topic, B1–B2 level. Recycle the Weekly Active Chunks and previously learned chunks in this new context.`,
+  extra:()=>`New context, same topic, B1–B2 level. Recycle the Weekly Active Chunks and previously learned chunks in this new context. Keep it 150–200 words, then ask exactly 3 questions one at a time.`,
   note:"Bối cảnh mới, cùng chủ đề. Không thêm chunk mới. Có thể thay bằng 1 bài audio thật (BBC/VOA).", steps:[
   R_BANK,
-  ["3–10'","Đọc bài từ khóa Sói CI, hoặc nghe 1 bài BBC/VOA và dùng prompt audio thật.",null],
-  ["10–13'","Tìm lại chunk tuần trong bài, đọc/nhại lại câu đó thành tiếng.",null],
-  ["13–15'","Retell 60s, dùng ≥ 3 chunks.",null]
+  ["5–14'","Đọc bài từ khóa Sói CI, hoặc nghe 1 bài BBC/VOA (≤ 3 phút) và dùng prompt audio thật.",null],
+  ["14–17'","Tìm lại chunk tuần trong bài, đọc/nhại lại câu đó thành tiếng.",null],
+  ["17–21'","Retell 60s, dùng ≥ 3 chunks.",null]
 ]};
 const D7 = {tag:["DAY 7 · FLUENCY CHALLENGE","o"], kw:["Sói Fluency"], pimType:"Fluency Challenge", pim:()=>P.fluency(), steps:[
   ["0–2'","Không ôn trước. Thử xem chunk nào tự bật ra.",null],
-  ["2–10'","Copy từ khóa, bật Voice mode. Nói tự do 1–2 phút + 2 câu follow-up bất ngờ. Cuối buổi ChatGPT chấm điểm nói và từng chunk 🟢🟡🔴.",null],
-  ["10–13'",SUM_STEP,null,"mistake"],
-  ["13–15'","🎙 Ghi âm 60s (app Ghi âm iPhone), luôn cùng câu: \"Tell me about your week.\" Nghe lại, ghi số chunks đã dùng vào tab Tiến độ.",null,"more"]
+  ["2–12'","Copy từ khóa, bật Voice mode. Nói tự do 1–2 phút + 2 câu follow-up bất ngờ. Cuối buổi ChatGPT chấm điểm nói và từng chunk 🟢🟡🔴.",null],
+  ["12–17'",SUM_STEP,null,"mistake"],
+  ["17–21'","🎙 Ghi âm 60s (app Ghi âm iPhone), luôn cùng câu: \"Tell me about your week.\" Nghe lại, ghi số chunks đã dùng vào tab Tiến độ.",null,"more"]
 ]};
 // Buổi tối: Pimsleur Mode rút gọn (bước 4 chỉ 2 tình huống). twist: cách đổi bối cảnh ở bước 4
 const NIGHT_S = twist => ({tag:["SITUATION","s"], kw:["Sói Situation"], pimType:"Sói Situation", pim:()=>situationPrompt(2, twist), steps:[
   R_NIGHT,
-  ["2–10'",SIT_STEP,null],
-  ["10–13'",SUM_STEP,null,"mistake"]
+  ["3–14'",SIT_STEP,null],
+  ["14–18'",SUM_STEP,null,"mistake"]
 ]});
 const NIGHT_REFLEX = {tag:["PHẢN XẠ 3 GIÂY","s"], steps:[
   R_NIGHT,
-  ["2–10'","8 tình huống rất ngắn, trả lời trong ~3 giây bằng chunk phù hợp. Mục tiêu: nối thẳng tình huống với cụm tiếng Anh, không dịch.",P.reflex],
-  ["10–13'","Chunk nào chưa dùng lần nào → ôn lại ngay trong tab Ôn tập.",null,"recall-bank"]
+  ["3–11'","8 tình huống rất ngắn, trả lời trong ~3 giây bằng chunk phù hợp. Mục tiêu: nối thẳng tình huống với cụm tiếng Anh, không dịch.",P.reflex],
+  ["11–15'","Chunk nào chưa dùng lần nào → ôn lại ngay trong tab Ôn tập.",null,"recall-bank"]
 ]};
 const NIGHT_REVIEW = {tag:["WEEKLY REVIEW","x"], steps:[
   ["0–5'","Ôn Chunk Bank lần cuối, chấm 🟢🟡🔴 theo kết quả Fluency Challenge. Chunk 🔴🟡 sẽ tự quay lại các tuần sau.",null,"recall-bank"],
@@ -488,8 +488,8 @@ function rToday(){
     <div class="muted" style="margin-top:6px">Bối cảnh hôm nay: <b>${esc(ctxOf())}</b></div>
     ${dn<=2 && !bank().length ? `<div class="row"><button class="ghost sm" id="newTopic">🎲 Chủ đề khác</button></div>` : ""}
     <div class="muted" style="margin-top:6px">Cả 7 ngày dùng một chủ đề, mỗi ngày một bối cảnh khác. Chủ đề nên là thứ bạn thật sự cần nói.</div></div>`;
-  h += block("☀ Trưa · 15'", plan.noon, "n", log);
-  h += block("🌙 Tối · 10–15'", plan.night, "t", log);
+  h += block("☀ Trưa · 20–25'", plan.noon, "n", log);
+  h += block("🌙 Tối · 15–20'", plan.night, "t", log);
   const b = bank();
   h += `<div class="card"><h2>📌 Chunk Bank tuần này (${b.length}/${BANK_MAX})</h2>
     <div class="tip" style="margin-bottom:8px">${bankMsg()}</div>
@@ -542,12 +542,16 @@ function block(title, b, part, log){
     <div class="muted" style="margin-top:4px">Chọn bài gần chủ đề tuần. Nghe 2 lượt không nhìn chữ → bấm Copy prompt audio, gửi ChatGPT → dán transcript ở tin nhắn thứ 2.</div>
     <div class="row"><button class="sm" id="rlCopy">📋 Copy prompt audio</button>${ch}</div></div>`;
   b.steps.forEach((s,i)=>{
-    const k = part+i, done = !!log.done[k];
+    const k = part+i;
+    // Ôn Chunk Bank: chấm hết chunk trong ngày → tự tick bước
+    const nb = bank().length, nm = bank().filter(c=>c.lastMark===TODAY()).length;
+    if(s[3]==="recall-bank" && nb && nm===nb && !log.done[k]){ log.done[k] = true; save(); }
+    const done = !!log.done[k];
     h += `<div class="step ${done?"done":""}"><input type="checkbox" data-k="${k}" ${done?"checked":""}>
       <div class="t">${s[0]}</div><div style="flex:1"><div class="txt">${s[1]}</div><div class="row" style="margin-top:6px">`;
     if(s[2]) h += `<button class="sm" data-copy="${part}:${i}">📋 Copy prompt</button>${ch}`;
     if(s[3]==="recall-due") h += `<button class="ghost sm" data-act="recall-due">🧠 Chunk cũ đến hạn (${dueChunks().length})</button>`;
-    if(s[3]==="recall-bank") h += `<button class="ghost sm" data-act="recall-bank">🧠 Ôn Chunk Bank (${bank().length})</button>`;
+    if(s[3]==="recall-bank") h += `<button class="ghost sm" data-act="recall-bank">🧠 Ôn Chunk Bank (đã chấm ${nm}/${nb})</button>`;
     if(s[3]==="add" && quota()>0) h += `<button class="ghost sm" data-act="add">+ Thêm chunk</button>`;
     if(s[3]==="more") h += `<button class="ghost sm" data-act="more">📊 Mở tab Tiến độ</button>`;
     if(s[3]==="mistake"){
