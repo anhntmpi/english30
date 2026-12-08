@@ -338,6 +338,14 @@ Before each round say "Round N, go" and wait for me. Don't interrupt or correct 
 Try to make me use these chunks: ${bankList()}.
 After round 3: say if round 3 flowed better than round 1, then:
 ${FEEDBACK()}`,
+  shadow: () => `Shadowing coach, voice mode.
+From the dialogue above, pick 2 sentences that contain the Weekly Active Chunks (${bankList()}). Show both sentences in text first.
+For each sentence, one at a time:
+1. Read it aloud at natural speed.
+2. I repeat it right after you, twice.
+3. I say it once more without listening first.
+After each sentence, give feedback on my pronunciation, stress and intonation: at most 2 issues, as "sentence → the exact spot (word or sound) → how to fix it". If I was smooth, just say so. Don't give more than 2 issues.
+At the end, list each issue in one line in the format "sentence → spot" so I can save it.`,
   reflex: () => `3-second reflex drill.
 ${LEVEL}
 ${ctxBlock()}
@@ -396,8 +404,8 @@ const D2 = {tag:["DAY 2 · LISTENING","l"], kw:["Sói listening"], gt:true,
   extra:()=>`Write the dialogue at B1–B2 level. Include the Weekly Active Chunks and previously learned chunks naturally. The dialogue must be 100–130 words, plain text only (no questions, no titles) so I can paste it into a text-to-speech tool. Then wait: after I say I have listened, ask exactly 3 questions (1 main idea, 2 details), one at a time. This is a listening session, not a speaking session: do NOT write a SESSION SUMMARY or any scores.`, steps:[
   R_BANK,
   ["5–13'","Copy từ khóa, dán vào ChatGPT để tạo bài nghe. Copy phần hội thoại (không copy câu hỏi) dán vào Google Translate, bấm 🔊. Nghe 2 lượt không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết), rồi nhắn \"listened\" và trả lời 3 câu hỏi của ChatGPT.",null],
-  ["13–18'","Từ hội thoại vừa nghe, tự chọn 2 câu có chứa chunk tuần. Dán riêng từng câu vào Google Translate, bấm 🔊. Mỗi câu: nghe → nhại ngay 2 lần → nói lại không nghe. Kết quả: 2 câu nhại trơn, đúng ngữ điệu. Câu nào còn vấp thì gõ vào ô nhập bên dưới (VD: \"câu → chỗ vấp\") rồi bấm Lưu lỗi.",null,"mistake"],
-  ["18–20'",`Tùy chọn: nếu thật đáng, thêm tối đa ${BANK_MAX-BANK_FIRST} chunk từ bài nghe (hôm nay là ngày cuối được thêm). Không kịp thì bỏ qua.`,null,"add"]
+  ["13–20'","Trong cùng cuộc chat, bấm Copy prompt, rồi chuyển sang Voice mode của ChatGPT và dán prompt. ChatGPT chọn 2 câu có chunk tuần trong hội thoại, đọc mẫu, bạn nhại 2 lần rồi nói lại không nghe. ChatGPT nhận xét tối đa 2 chỗ mỗi câu. Chép các lỗi nó liệt kê cuối buổi vào ô bên dưới (dạng \"câu → chỗ vấp\") rồi bấm Lưu lỗi. Nếu nhại trơn thì bỏ qua.",P.shadow,"mistake"],
+  ["20–22'",`Tùy chọn: nếu thật đáng, thêm tối đa ${BANK_MAX-BANK_FIRST} chunk từ bài nghe (hôm nay là ngày cuối được thêm). Không kịp thì bỏ qua.`,null,"add"]
 ]};
 const D3 = {tag:["DAY 3 · RETELLING","o"], steps:[
   R_BANK,
