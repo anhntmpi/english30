@@ -333,11 +333,13 @@ ${ctxBlock()}
 const P = {
   pick: () => `From the text above, suggest 8 reusable chunks for everyday speaking. Mark each one F (functional, works in any topic, e.g. "The thing is...", "I'd rather... than...") or T (specific to "${topicName()}"). Prefer F: I will keep 3-4 F and 1-2 T.
 ${CHUNK_FORMAT}`,
-  retell: () => `${LEVEL}\n${ctxBlock()}\nI will retell what I read and heard this week 3 times with the same content: 90 seconds, then 60 seconds, then 45 seconds.
-Before each round say "Round N, go" and wait for me. Don't interrupt or correct between rounds.
+  retell: () => { const W = weekLog(); return `${LEVEL}\n${ctxBlock()}\nVoice mode. I will retell the same content 3 times: Round 1 = 90 seconds, Round 2 = 60 seconds, Round 3 = 45 seconds.
+${W.outR||W.outL ? `The content (my reading text and listening dialogue from earlier this week). Use it only to check my retelling. Never read it out or show it to me:\nReading outline:\n${W.outR||"(none)"}\nListening outline:\n${W.outL||"(none)"}` : "The content is the reading text and listening dialogue from earlier this week."}
+You keep the time. Before each round say "Round N, go, X seconds" and start counting when I begin. When the time is up, say "Time" and let me finish my sentence. Don't interrupt or correct between rounds.
+If I run out of ideas before time is up, wait a few seconds and say "Keep going". Each round should have the same content, only shorter.
 Try to make me use these chunks: ${bankList()}.
-After round 3: say if round 3 flowed better than round 1, then:
-${FEEDBACK()}`,
+After round 3: say if round 3 flowed better than round 1, say which main points I missed, then:
+${FEEDBACK()}`; },
   shadow: () => `Shadowing coach, voice mode.
 From the dialogue above, pick 2 sentences that contain the Weekly Active Chunks (${bankList()}). Show both sentences in text first.
 For each sentence, one at a time:
@@ -393,23 +395,23 @@ const R_DUE  = ["0–5'","Warm-up: Ôn tập → Chunk cũ đến hạn. Nói c�
 const R_NIGHT = ["0–3'","Nhớ lại Chunk Bank, không nhìn ghi chú.",null,"recall-bank"];
 
 const D1 = {tag:["DAY 1 · READING","r"], kw:["Sói CI"],
-  extra:()=>`Write the text at B1–B2 level, 150–200 words, and naturally reuse the previously learned chunks. After the text, ask exactly 3 questions (1 main idea, 2 details), one at a time, and wait for each answer.`,
+  extra:()=>`Write the text at B1–B2 level, 150–200 words, and naturally reuse the previously learned chunks. After the text, ask exactly 3 questions (1 main idea, 2 details), one at a time, and wait for each answer. After my last answer, write a 5-bullet outline of the text (main idea, 3 key details, 1 conclusion; each bullet 6-10 words, plain English) inside ONE code block, so I can save it for retelling.`,
   note:"Tạo Chunk Bank và Weekly Practice Card cho cả tuần.", steps:[
   R_DUE,
-  ["5–13'","Copy từ khóa (đã kèm chủ đề tuần và bối cảnh). Đọc, không tra từ, trả lời 3 câu hỏi.",null],
+  ["5–13'","Copy từ khóa (đã kèm chủ đề tuần và bối cảnh). Đọc, không tra từ, trả lời 3 câu hỏi. Cuối cùng ChatGPT gửi dàn ý 5 gạch đầu dòng: copy dán vào ô bên dưới để Day 3 kể lại.",null,"outr"],
   ["13–19'",`Chọn ${BANK_FIRST} chunks: 3–4 chức năng (F) + 1–2 chủ đề (T). Mỗi chunk viết 1 câu về chính bạn.`,P.pick,"add"],
   ["19–22'","Retell 30–60s bằng giọng nói, dùng ≥ 2 chunks.",null]
 ]};
 const D2 = {tag:["DAY 2 · LISTENING","l"], kw:["Sói listening"], gt:true,
-  extra:()=>`Write the dialogue at B1–B2 level. Include the Weekly Active Chunks and previously learned chunks naturally. The dialogue must be 100–130 words, plain text only (no questions, no titles) so I can paste it into a text-to-speech tool. Then wait: after I say I have listened, ask exactly 3 questions (1 main idea, 2 details), one at a time. This is a listening session, not a speaking session: do NOT write a SESSION SUMMARY or any scores.`, steps:[
+  extra:()=>`Write the dialogue at B1–B2 level. Include the Weekly Active Chunks and previously learned chunks naturally. The dialogue must be 100–130 words, plain text only (no questions, no titles) so I can paste it into a text-to-speech tool. Then wait: after I say I have listened, ask exactly 3 questions (1 main idea, 2 details), one at a time. This is a listening session, not a speaking session: do NOT write a SESSION SUMMARY or any scores. After my last answer to the 3 questions, write a 5-bullet outline of the dialogue (main idea, 3 key details, 1 conclusion; each bullet 6-10 words, plain English) inside ONE code block, so I can save it for retelling.`, steps:[
   R_BANK,
-  ["5–13'","Copy từ khóa, dán vào ChatGPT để tạo bài nghe. Copy phần hội thoại (không copy câu hỏi) dán vào Google Translate, bấm 🔊. Nghe 2 lượt không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết), rồi nhắn \"listened\" và trả lời 3 câu hỏi của ChatGPT.",null],
+  ["5–13'","Copy từ khóa, dán vào ChatGPT để tạo bài nghe. Copy phần hội thoại (không copy câu hỏi) dán vào Google Translate, bấm 🔊. Nghe 2 lượt không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết), rồi nhắn \"listened\" và trả lời 3 câu hỏi của ChatGPT. Cuối cùng ChatGPT gửi dàn ý 5 gạch đầu dòng: copy dán vào ô bên dưới để Day 3 kể lại.",null,"outl"],
   ["13–20'","Trong cùng cuộc chat, bấm Copy prompt, rồi chuyển sang Voice mode của ChatGPT và dán prompt. ChatGPT chọn 2 câu có chunk tuần trong hội thoại, đọc mẫu, bạn nhại 2 lần rồi nói lại không nghe. ChatGPT nhận xét tối đa 2 chỗ mỗi câu. Chép các lỗi nó liệt kê cuối buổi vào ô bên dưới (dạng \"câu → chỗ vấp\") rồi bấm Lưu lỗi. Nếu nhại trơn thì bỏ qua.",P.shadow,"mistake"],
   ["20–22'",`Tùy chọn: nếu thật đáng, thêm tối đa ${BANK_MAX-BANK_FIRST} chunk từ bài nghe (hôm nay là ngày cuối được thêm). Không kịp thì bỏ qua.`,null,"add"]
 ]};
 const D3 = {tag:["DAY 3 · RETELLING","o"], steps:[
   R_BANK,
-  ["5–15'","Kể lại 3 lần cùng nội dung bài đọc + bài nghe: 90s → 60s → 45s (kỹ thuật 4/3/2). Không ngừng để sửa.",P.retell],
+  ["5–15'","Xem dàn ý bài đọc + bài nghe khoảng 1 phút rồi che lại (nhớ trước, xem sau). Bấm Copy prompt, chuyển sang Voice mode, dán prompt. ChatGPT tự canh giờ: kể lại 3 lần cùng nội dung 90s → 60s → 45s (kỹ thuật 4/3/2), mỗi lần ngắn hơn nhưng giữ đủ ý chính. Không ngừng để sửa.",P.retell,"outshow"],
   ["15–20'","Ghi lỗi chính. Chunk nào tự bật ra không cần gợi ý → chấm 🟢.",null,"mistake"]
 ]};
 const SIT_STEP = "Copy từ khóa (Pimsleur Mode). ChatGPT dẫn 5 bước: nhớ lại 5 chunk cũ → 5 tình huống tiếng Việt → feedback từng câu → tình huống mới cùng chunk → nhớ lại chunk khó. Tự nói câu trả lời trước khi xem đáp án.";
@@ -520,6 +522,7 @@ function rToday(){
     const [part,j] = btn.dataset.kw.split(":"); const blk = part==="n"?plan.noon:plan.night;
     copy(kwText(blk.kw[+j], blk));
   });
+  $("#tab-today").querySelectorAll("[data-out]").forEach(ta=>ta.onchange=()=>{ weekLog()[ta.dataset.out] = ta.value.trim(); save(); toast("Đã lưu dàn ý."); });
   const rl = $("#rlCopy"); if(rl) rl.onclick = ()=>copy(P.realListen());
   $("#tab-today").querySelectorAll("[data-copy]").forEach(btn=>btn.onclick=()=>{
     const [part,i] = btn.dataset.copy.split(":"); const blk = part==="n"?plan.noon:plan.night;
@@ -560,6 +563,11 @@ function block(title, b, part, log){
     if(s[2]) h += `<button class="sm" data-copy="${part}:${i}">📋 Copy prompt</button>${ch}`;
     if(s[3]==="recall-due") h += `<button class="ghost sm" data-act="recall-due">🧠 Chunk cũ đến hạn (${dueChunks().length})</button>`;
     if(s[3]==="recall-bank") h += `<button class="ghost sm" data-act="recall-bank">🧠 Ôn Chunk Bank (đã chấm ${nm}/${nb})</button>`;
+    if(s[3]==="outr"||s[3]==="outl"){ const key = s[3]==="outr"?"outR":"outL";
+      h += `</div><textarea data-out="${key}" placeholder="Dán dàn ý 5 gạch đầu dòng ChatGPT gửi" style="min-height:64px;margin-top:6px">${esc(weekLog()[key]||"")}</textarea><div class="row">`; }
+    if(s[3]==="outshow"){ const W = weekLog();
+      h += `</div><details style="margin-top:6px"><summary>👀 Xem dàn ý (xem 1 phút rồi che lại)</summary>
+        <div class="muted" style="white-space:pre-wrap"><b>Bài đọc:</b>\n${esc(W.outR||"(chưa lưu ở Day 1)")}\n<b>Bài nghe:</b>\n${esc(W.outL||"(chưa lưu ở Day 2)")}</div></details><div class="row">`; }
     if(s[3]==="add" && quota()>0) h += `<button class="ghost sm" data-act="add">+ Thêm chunk</button>`;
     if(s[3]==="more") h += `<button class="ghost sm" data-act="more">📊 Mở tab Tiến độ</button>`;
     if(s[3]==="mistake"){
