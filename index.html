@@ -75,28 +75,18 @@ nav button.on{color:#1e3a8a}
 .fav .qt{font-weight:600;white-space:pre-wrap}
 .fav .qn{font-size:13px;color:#475569;white-space:pre-wrap;margin-top:2px}
 .fav .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:12px;color:#64748b}
-/* 🎮 Chơi: Vòng quay + Bingo */
-.reels{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0 10px}
-.reel{background:#1e3a8a;color:#fff;border-radius:10px;min-height:70px;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-size:12px;font-weight:600;overflow:hidden;line-height:1.25}
-.reel b{font-size:20px;display:block;margin-bottom:2px}
-.reel.stop{background:#fbbf24;color:#1f2937}
-.scard{background:#f8fafc;border:2px solid #e2e8f0;border-radius:12px;padding:12px}
-.scard .se{font-size:34px;text-align:center;letter-spacing:2px}
-.scard .sh{text-align:center;font-weight:700;font-size:16px;margin-bottom:6px;color:#1e3a8a}
-.scard ol{padding-left:22px;margin-top:2px}
-.need{background:#fef3c7;border-radius:8px;padding:6px 10px;margin-top:8px}
-.bub{background:#eff6ff;border-radius:10px;padding:8px 10px;margin-top:8px}
-.bub .q{font-size:16px;font-weight:600;margin:2px 0}
+/* 🎮 Chơi: Chunk Rush + Săn lỗi */
 .timer{display:flex;align-items:center;gap:14px;justify-content:center;margin:10px 0}
 .timer svg{width:84px;height:84px;transform:rotate(-90deg)}
 .timer .n{font-size:30px;font-weight:800;color:#1e3a8a}
 button.big{display:block;width:100%;padding:13px;font-size:16px;margin-top:8px}
-.bingo{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.bc{min-height:84px;background:#fff;border:2px solid #cbd5e1;border-radius:10px;padding:6px;font-size:13px;font-weight:600;color:#1f2937;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;line-height:1.25}
-.bc small{font-weight:400;color:#64748b;font-size:11px;margin-top:3px}
-.bc.hit{background:#dcfce7;border-color:#16a34a}
-.bc.free{background:#e0e7ff;border-color:#a5b4fc;color:#3730a3}
-.bc.warn{border-color:#eab308;border-style:dashed;border-width:3px}
+.qcard{background:#f8fafc;border:2px solid #e2e8f0;border-radius:12px;padding:14px;text-align:center;margin-top:8px}
+.qcard.ok{background:#f0fdf4;border-color:#86efac}.qcard.no{background:#fef2f2;border-color:#fca5a5}
+.qcard .vi{font-size:20px;font-weight:700;color:#1e3a8a;margin:4px 0}
+.qcard .en{font-size:17px;font-weight:600;margin-top:6px}
+.heard{margin-top:8px;font-size:13px;color:#475569;min-height:18px}
+.combo{color:#dc2626;font-weight:700}
+ul.res li{margin:4px 0}
 </style></head><body>
 <header><h1>English 30'</h1><div id="hdSub"></div></header>
 <main>
@@ -360,7 +350,16 @@ const SUM_LABELS = {type:"Session type", topic:"Topic and context", done:"Comple
   avoid:"Watched mistakes avoided", rep:"Watched mistakes repeated"};
 // Chấm điểm nói: dùng cho debrief của Speak / Fluency và cho SESSION SUMMARY
 const SCORING = `Score my spoken English honestly, based only on what I said (be strict, don't flatter me): Fluency 1-5, Naturalness 1-5, Grammar 1-5, and "Thinking in English" 1-5 (5 = I clearly think in English, 1 = I clearly translate word by word from Vietnamese). List up to 2 phrases that sounded translated from Vietnamese, each with a natural version. Estimate my longest continuous stretch of speech in seconds, and count the chunks I used by myself without hints.`;
-const SUMMARY = type => `At the very end, ${SCORING}
+// full = có chấm điểm nói (Speak, Fluency). Không full: khung 6 dòng cho buổi ngắn (Situation)
+const SUMMARY = (type, full = true) => !full ? `At the very end, without any scores or extra comments, write a SESSION SUMMARY as text inside ONE code block, exactly in this format (one line per label, items separated by " ; ", write chunks exactly as in my lists above).
+For the two "Watched mistakes" lines, use only the IDs (#number) from "Watch my mistakes": "avoided" = I had a real chance to make that mistake and did not; "repeated" = I made it again. Write none if there was no chance to check.
+SESSION SUMMARY
+${SUM_LABELS.type}: ${type}
+${SUM_LABELS.ok}: chunk ; chunk
+${SUM_LABELS.need}: chunk ; chunk
+${SUM_LABELS.err}: what I said → better version ; ...
+${SUM_LABELS.avoid}: #ID ; #ID
+${SUM_LABELS.rep}: #ID ; #ID` : `At the very end, ${SCORING}
 Then write a SESSION SUMMARY as text inside ONE code block, exactly in this format (one line per label, items separated by " ; ", write chunks exactly as in my lists above, scores are plain numbers).
 For the two "Watched mistakes" lines, use only the IDs (#number) from "Watch my mistakes": "avoided" = I had a real chance to make that mistake and did not; "repeated" = I made it again. Write none if there was no chance to check.
 SESSION SUMMARY
@@ -382,23 +381,22 @@ ${SUM_LABELS.tr}: what I said → natural version ; ...
 ${SUM_LABELS.avoid}: #ID ; #ID
 ${SUM_LABELS.rep}: #ID ; #ID`;
 
-// Sói Situation – Pimsleur Mode. nVar: số tình huống ở bước 4; twist: cách đổi bối cảnh
-function situationPrompt(nVar, twist){
-  const wu = warmup();
-  return `SÓI SITUATION · PIMSLEUR MODE. You are my English speaking tutor.
+// Sói Situation – Pimsleur Mode, bản 15 phút (~8 lượt): 3 tình huống + nVar biến tấu + nhớ lại tối đa 2 chunk.
+// Không có bước warm-up: app đã ôn Chunk Bank ở bước đầu buổi. twist: cách đổi bối cảnh ở bước 3
+function situationPrompt(nVar = 1, twist){
+  return `SÓI SITUATION · PIMSLEUR MODE. You are my English speaking tutor. Short session: about 10 minutes, I answer by voice.
 ${LEVEL}
-${ctxBlock(wu)}
-Follow these 5 steps in order. ${NO_REVEAL}
-STEP 1 – Warm-up: review ${wu.length ? `these ${wu.length} previously learned chunks: ${list(wu)}` : "the weekly chunks"}. For each one, give me ONLY the Vietnamese meaning or a short situation in Vietnamese. I say the English expression. Then confirm or show the correct chunk.
-STEP 2 – Situation practice: exactly 5 practical situations about today's situation. One at a time. Describe each in Vietnamese, 1–3 sentences. Each should need one of the Weekly Active Chunks, but don't tell me which. I answer in English by myself.
-STEP 3 – Feedback right after each of my answers, short: grammar accuracy, naturalness, collocations, sentence construction. Then one natural B1–B2 model answer, with the useful chunk(s) in bold. No long grammar explanations.
-STEP 4 – Contextual variation: ${nVar} new situations reusing the same Weekly Active Chunks, each with a different context, person or purpose${twist ? ` (${twist})` : ""}. I build a new answer myself. Same feedback as step 3.
-STEP 5 – Delayed recall: come back to the chunks I struggled with or needed help with in any step. Give only the Vietnamese meaning or situation, no hints. I say the English chunk.`;
+${ctxBlock()}
+Follow these 4 steps in order. Do not add extra steps or warm-up questions. ${NO_REVEAL}
+STEP 1 – Situation practice: exactly 3 practical situations about today's situation. One at a time. Describe each in Vietnamese, 1–2 sentences. Each should need one of the Weekly Active Chunks, but don't tell me which. I answer in English by myself.
+STEP 2 – Feedback right after each of my answers, ONE line only: if my answer is natural and correct, just say "✓". Otherwise give one more natural B1–B2 version with the useful chunk in bold. No explanations unless I ask.
+STEP 3 – Contextual variation: ${nVar===1 ? "1 new situation" : `${nVar} new situations`} reusing the same Weekly Active Chunks, with a different context, person or purpose${twist ? ` (${twist})` : ""}. I build a new answer myself. Same feedback as step 2.
+STEP 4 – Delayed recall: at most 2 chunks I struggled with. Give only the Vietnamese meaning, no hints. I say the English chunk. Skip this step if I had no problems.`;
 }
 // Sói Speak – Pimsleur Mode
 function speakPrompt(){
   const all = bank().concat(recycle());
-  return `SÓI SPEAK · PIMSLEUR MODE. Voice conversation, 5–8 minutes. You are my English conversation partner.
+  return `SÓI SPEAK · PIMSLEUR MODE. Voice conversation, about 5 minutes. You are my English conversation partner.
 ${LEVEL}
 ${ctxBlock()}
 - Quick response: ask short questions; I answer spontaneously.
@@ -406,12 +404,13 @@ ${ctxBlock()}
 - Response variation: sometimes ask me to say the same idea in a different way.
 - Chunk reuse: create natural chances for me to use: ${list(all) || "(no chunks yet)"}. Don't tell me which chunk to use.
 - Keep the conversation natural. Do NOT correct me during the conversation.
-- Debrief when I say "stop" or after about 8 minutes: fluency, naturalness, grammar, collocations; list exactly which chunks I used by myself, without prompts; at most 3 corrections, each with a more natural version.`;
+- Debrief when I say "stop" or after about 5 minutes, short: list exactly which chunks I used by myself, without prompts; at most 2 corrections, each with a more natural version.`;
 }
 
 const P = {
-  pick: () => `From the text above, suggest 8 reusable chunks for everyday speaking. Mark each one F (functional, works in any topic, e.g. "The thing is...", "I'd rather... than...") or T (specific to "${topicName()}"). Prefer F: I will keep 3-4 F and 1-2 T.
-${CHUNK_FORMAT}`,
+  pick: () => `From the text above, choose exactly ${BANK_FIRST} reusable chunks for everyday speaking: 3-4 F (functional, works in any topic, e.g. "The thing is...", "I'd rather... than...") and 1-2 T (specific to "${topicName()}"). List them first.
+${CHUNK_FORMAT}
+Then, one chunk at a time, ask me to say one sentence about myself with it, by voice. Reply to each with "✓" or one more natural version.`,
   retell: () => { const W = weekLog(); return `${LEVEL}\n${ctxBlock()}\nVoice mode. I will retell the same content 3 times: Round 1 = 90 seconds, Round 2 = 60 seconds, Round 3 = 45 seconds.
 ${W.outR||W.outL ? `The content (my reading text and listening dialogue from earlier this week). Use it only to check my retelling. Never read it out or show it to me:\nReading outline:\n${W.outR||"(none)"}\nListening outline:\n${W.outL||"(none)"}` : "The content is the reading text and listening dialogue from earlier this week."}
 You keep the time. Before each round say "Round N, go, X seconds" and start counting when I begin. When the time is up, say "Time" and let me finish my sentence. Don't interrupt or correct between rounds.
@@ -420,17 +419,16 @@ Try to make me use these chunks: ${bankList()}.
 After round 3: say if round 3 flowed better than round 1, say which main points I missed, then:
 ${FEEDBACK()}`; },
   shadow: () => `Shadowing coach, voice mode.
-From the dialogue above, pick 2 sentences that contain the Weekly Active Chunks (${bankList()}). Show both sentences in text first.
-For each sentence, one at a time:
+From the dialogue above, pick 1 sentence that contains a Weekly Active Chunk (${bankList()}). Show it in text first.
 1. Read it aloud at natural speed.
 2. I repeat it right after you, twice.
 3. I say it once more without listening first.
-After each sentence, give feedback on my pronunciation, stress and intonation: at most 2 issues, as "sentence → the exact spot (word or sound) → how to fix it". If I was smooth, just say so. Don't give more than 2 issues.
+Then give feedback on my pronunciation, stress and intonation: at most 2 issues, as "sentence → the exact spot (word or sound) → how to fix it". If I was smooth, just say so.
 At the end, list each issue in one line in the format "sentence → spot" so I can save it.`,
   reflex: () => `3-second reflex drill.
 ${LEVEL}
 ${ctxBlock()}
-Give me 8 very short everyday situations (1 sentence each), one at a time. Each should need one of the weekly or previously learned chunks. Mix contexts, not only "${topicName()}". Don't tell me which chunk to use.
+Give me 6 very short everyday situations (1 sentence each), one at a time. Each should need one of the weekly or previously learned chunks. Mix contexts, not only "${topicName()}". Don't tell me which chunk to use.
 I must answer in about 3 seconds with one sentence using a suitable chunk. After each answer: ✓, or one line with a more natural version.
 At the end, list the chunks I never used.`,
   realListen: () => `You are my English listening coach.
@@ -456,7 +454,7 @@ ${bank().map(c=>`- ${c.text} (${c.fn||""})${c.ex?" — "+c.ex:""}`).join("\n") |
 const mistakeLine = () => { const ms = watchList(); return ms.length ? `Watch my mistakes: ${ms.map(m=>`#${m.no} ${m.text}`).join(" ; ")}
 Create 1–2 natural chances for me to make each of these mistakes again, but never tell me which ones. In the SESSION SUMMARY, report each of them by its ID.` : ""; };
 function kwText(kw, blk){
-  if(blk.pim) return [kw, blk.pim(), mistakeLine(), SUMMARY(blk.pimType)].filter(Boolean).join("\n");
+  if(blk.pim) return [kw, blk.pim(), mistakeLine(), SUMMARY(blk.pimType, !!blk.score)].filter(Boolean).join("\n");
   const L = [kw, LEVEL, ctxBlock()];
   const ex = blk.extra ? blk.extra() : "";
   if(ex) L.push(ex);
@@ -469,76 +467,69 @@ const AUDIO = [
   ["VOA As It Is","https://learningenglish.voanews.com/z/3521"]
 ];
 
-// step: [time, text, promptFn?, action?]
-const R_BANK = ["0–5'","Warm-up: Ôn tập → Chunk Bank. Nói câu mới trước khi lật, rồi chấm 🟢🟡🔴.",null,"recall-bank"];
-const R_DUE  = ["0–5'","Warm-up: Ôn tập → Chunk cũ đến hạn. Nói câu mới trước khi lật.",null,"recall-due"];
-const R_NIGHT = ["0–3'","Nhớ lại Chunk Bank, không nhìn ghi chú.",null,"recall-bank"];
+// step: [time, text, promptFn?, action?]. Mỗi buổi 15 phút. Buổi có SESSION SUMMARY: bước kết quả luôn ở vị trí 2 (applySummary tự tick).
+const R_BANK = ["0–2'","Ôn Chunk Bank: nói câu trước khi lật, rồi chấm 🟢🟡🔴. Đây là lần ôn chunk duy nhất của buổi.",null,"recall-bank"];
+const R_DUE  = ["0–2'","Ôn chunk cũ đến hạn: nói câu trước khi lật.",null,"recall-due"];
+const R_NIGHT = R_BANK;
 
 const D1 = {tag:["DAY 1 · READING","r"], kw:["Sói CI"],
   extra:()=>`Write the text at B1–B2 level, 150–200 words, and naturally reuse the previously learned chunks. After the text, ask exactly 3 questions (1 main idea, 2 details), one at a time, and wait for each answer. After my last answer, write a 5-bullet outline of the text (main idea, 3 key details, 1 conclusion; each bullet 6-10 words, plain English) inside ONE code block, so I can save it for retelling.`,
-  note:"Tạo Chunk Bank và Weekly Practice Card cho cả tuần.", steps:[
+  note:"Tạo Chunk Bank cho cả tuần.", steps:[
   R_DUE,
-  ["5–13'","Copy từ khóa (đã kèm chủ đề tuần và bối cảnh). Đọc, không tra từ, trả lời 3 câu hỏi. Cuối cùng ChatGPT gửi dàn ý 5 gạch đầu dòng: copy dán vào ô bên dưới để Day 3 kể lại.",null,"outr"],
-  ["13–19'",`Chọn ${BANK_FIRST} chunks: 3–4 chức năng (F) + 1–2 chủ đề (T). Mỗi chunk viết 1 câu về chính bạn.`,P.pick,"add"],
-  ["19–22'","Retell 30–60s bằng giọng nói, dùng ≥ 2 chunks.",null]
+  ["2–10'","Copy từ khóa. Đọc, không tra từ, trả lời 3 câu hỏi. ChatGPT gửi dàn ý 5 gạch đầu dòng: dán vào ô bên dưới để Day 3 kể lại.",null,"outr"],
+  ["10–15'",`Trong cùng cuộc chat, bấm Copy prompt: ChatGPT chọn đúng ${BANK_FIRST} chunk. Bấm + Thêm chunk để lưu. Bật Voice mode, nói 1 câu về chính bạn cho mỗi chunk (không viết).`,P.pick,"add"]
 ]};
-const D2 = {tag:["DAY 2 · LISTENING","l"], kw:["Sói listening"], gt:true,
-  extra:()=>`Write the dialogue at B1–B2 level. Include the Weekly Active Chunks and previously learned chunks naturally. The dialogue must be 100–130 words, plain text only (no questions, no titles) so I can paste it into a text-to-speech tool. Then wait: after I say I have listened, ask exactly 3 questions (1 main idea, 2 details), one at a time. This is a listening session, not a speaking session: do NOT write a SESSION SUMMARY or any scores. After my last answer to the 3 questions, write a 5-bullet outline of the dialogue (main idea, 3 key details, 1 conclusion; each bullet 6-10 words, plain English) inside ONE code block, so I can save it for retelling.`, steps:[
+const D2 = {tag:["DAY 2 · LISTENING","l"], kw:["Sói listening"],
+  extra:()=>`Write the dialogue at B1–B2 level. Include the Weekly Active Chunks and previously learned chunks naturally. The dialogue must be 100–130 words, plain text only (no questions, no titles, nothing before or after it) because I will listen to it with the read-aloud button. Then wait: after I say I have listened, ask exactly 3 questions (1 main idea, 2 details), one at a time. This is a listening session, not a speaking session: do NOT write a SESSION SUMMARY or any scores. After my last answer to the 3 questions, write a 5-bullet outline of the dialogue (main idea, 3 key details, 1 conclusion; each bullet 6-10 words, plain English) inside ONE code block, so I can save it for retelling.`,
+  note:`Chỉ thêm chunk mới nếu thật đáng (tối đa ${BANK_MAX-BANK_FIRST}, nút + Thêm chunk ở Chunk Bank). Từ Day 3 Chunk Bank khóa.`, steps:[
   R_BANK,
-  ["5–13'","Copy từ khóa, dán vào ChatGPT để tạo bài nghe. Copy phần hội thoại (không copy câu hỏi) dán vào Google Translate, bấm 🔊. Nghe 2 lượt không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết), rồi nhắn \"listened\" và trả lời 3 câu hỏi của ChatGPT. Cuối cùng ChatGPT gửi dàn ý 5 gạch đầu dòng: copy dán vào ô bên dưới để Day 3 kể lại.",null,"outl"],
-  ["13–20'","Trong cùng cuộc chat, bấm Copy prompt, rồi chuyển sang Voice mode của ChatGPT và dán prompt. ChatGPT chọn 2 câu có chunk tuần trong hội thoại, đọc mẫu, bạn nhại 2 lần rồi nói lại không nghe. ChatGPT nhận xét tối đa 2 chỗ mỗi câu. Chép các lỗi nó liệt kê cuối buổi vào ô bên dưới (dạng \"câu → chỗ vấp\") rồi bấm Lưu lỗi. Nếu nhại trơn thì bỏ qua.",P.shadow,"mistake"],
-  ["20–22'",`Tùy chọn: nếu thật đáng, thêm tối đa ${BANK_MAX-BANK_FIRST} chunk từ bài nghe (hôm nay là ngày cuối được thêm). Không kịp thì bỏ qua.`,null,"add"]
+  ["2–11'","Copy từ khóa. Bấm 🔊 Đọc to (Read aloud) dưới tin nhắn hội thoại của ChatGPT. Nghe 2 lượt không nhìn chữ (lượt 1 ý chính, lượt 2 chi tiết), nhắn \"listened\", trả lời 3 câu hỏi. Dán dàn ý vào ô bên dưới để Day 3 kể lại.",null,"outl"],
+  ["11–15'","Trong cùng cuộc chat, bấm Copy prompt, chuyển sang Voice mode và dán. Shadowing 1 câu có chunk tuần: nhại 2 lần rồi nói lại không nghe. Có lỗi phát âm thì ghi vào ô bên dưới, nhại trơn thì bỏ qua.",P.shadow,"mistake"]
 ]};
 const D3 = {tag:["DAY 3 · RETELLING","o"], steps:[
   R_BANK,
-  ["5–15'","Xem dàn ý bài đọc + bài nghe khoảng 1 phút rồi che lại (nhớ trước, xem sau). Bấm Copy prompt, chuyển sang Voice mode, dán prompt. ChatGPT tự canh giờ: kể lại 3 lần cùng nội dung 90s → 60s → 45s (kỹ thuật 4/3/2), mỗi lần ngắn hơn nhưng giữ đủ ý chính. Không ngừng để sửa.",P.retell,"outshow"],
-  ["15–20'","Ghi lỗi chính. Chunk nào tự bật ra không cần gợi ý → chấm 🟢.",null,"mistake"]
+  ["2–12'","Xem dàn ý bài đọc + bài nghe khoảng 1 phút rồi che lại. Bấm Copy prompt, chuyển sang Voice mode, dán prompt. ChatGPT canh giờ: kể lại 3 lần 90s → 60s → 45s (kỹ thuật 4/3/2). Không ngừng để sửa.",P.retell,"outshow"],
+  ["12–15'","Ghi lỗi chính. Chunk nào tự bật ra không cần gợi ý → chấm 🟢.",null,"mistake"]
 ]};
-const SIT_STEP = "Copy từ khóa (Pimsleur Mode). ChatGPT dẫn 5 bước: nhớ lại 5 chunk cũ → 5 tình huống tiếng Việt → feedback từng câu → tình huống mới cùng chunk → nhớ lại chunk khó. Tự nói câu trả lời trước khi xem đáp án.";
-const SUM_STEP = "Cuối buổi ChatGPT viết khung SESSION SUMMARY (chưa thấy thì nhắn \"Please write the SESSION SUMMARY\"). Copy khung đó từ ChatGPT, dán vào ô Kết quả buổi bên dưới: app tự chấm chunk và lưu lỗi.";
-const D4 = {tag:["DAY 4 · SITUATION","s"], kw:["Sói Situation"], pimType:"Sói Situation",
-  pim:()=>situationPrompt(3), steps:[
+const SIT_STEP = "Copy từ khóa (Pimsleur Mode), bật Voice mode, trả lời bằng giọng nói. ChatGPT dẫn 4 bước, khoảng 8 lượt: 3 tình huống tiếng Việt → feedback 1 dòng → 1 tình huống biến tấu → nhớ lại tối đa 2 chunk khó. Tự nói trước khi xem đáp án.";
+const SUM_STEP = "Cuối buổi ChatGPT viết khung SESSION SUMMARY. Hết giờ mà chưa xong thì dừng và nhắn \"Please write the SESSION SUMMARY\". Copy khung đó, dán vào ô Kết quả buổi bên dưới: app tự chấm chunk và lưu lỗi.";
+const NIGHT_S = twist => ({tag:["SITUATION","s"], kw:["Sói Situation"], pimType:"Sói Situation", pim:()=>situationPrompt(1, twist), steps:[
+  R_NIGHT,
+  ["2–13'",SIT_STEP,null],
+  ["13–15'",SUM_STEP,null,"mistake"]
+]});
+const D4 = Object.assign(NIGHT_S(), {tag:["DAY 4 · SITUATION","s"]});
+const D5 = {tag:["DAY 5 · SPEAK","c"], kw:["Sói speak"], pimType:"Sói Speak", pim:speakPrompt, score:true, steps:[
   R_BANK,
-  ["5–20'",SIT_STEP,null],
-  ["20–23'",SUM_STEP,null,"mistake"]
-]};
-const D5 = {tag:["DAY 5 · SPEAK","c"], kw:["Sói speak"], pimType:"Sói Speak", pim:speakPrompt, steps:[
-  R_BANK,
-  ["5–15'","Copy từ khóa (Pimsleur Mode), bật Voice mode của ChatGPT. Nói chuyện 5–8 phút: trả lời nhanh, follow-up, diễn đạt lại. Không dừng lại để nghĩ ngữ pháp. Nói \"stop\" để nhận debrief.",null],
-  ["15–20'",SUM_STEP,null,"mistake"]
+  ["2–10'","Copy từ khóa (Pimsleur Mode), bật Voice mode. Nói chuyện khoảng 5 phút: trả lời nhanh, follow-up, diễn đạt lại. Không dừng lại để nghĩ ngữ pháp. Nói \"stop\" để nhận debrief.",null],
+  ["10–15'",SUM_STEP,null,"mistake"]
 ]};
 const D6 = {tag:["DAY 6 · MIXED INPUT","r"], kw:["Sói CI"], audio:true,
-  extra:()=>`New context, same topic, B1–B2 level. Recycle the Weekly Active Chunks and previously learned chunks in this new context. Keep it 150–200 words, then ask exactly 3 questions one at a time.`,
+  extra:()=>`New context, same topic, B1–B2 level. Recycle the Weekly Active Chunks and previously learned chunks in this new context. Keep it 120–150 words, then ask exactly 3 questions one at a time.`,
   note:"Bối cảnh mới, cùng chủ đề. Không thêm chunk mới. Có thể thay bằng 1 bài audio thật (BBC/VOA).", steps:[
   R_BANK,
-  ["5–14'","Đọc bài từ khóa Sói CI, hoặc nghe 1 bài BBC/VOA (≤ 3 phút) và dùng prompt audio thật.",null],
-  ["14–17'","Tìm lại chunk tuần trong bài, đọc/nhại lại câu đó thành tiếng.",null],
-  ["17–21'","Retell 60s, dùng ≥ 3 chunks.",null]
+  ["2–11'","Đọc bài từ khóa Sói CI, hoặc nghe 1 bài BBC/VOA (≤ 3 phút) và dùng prompt audio thật.",null],
+  ["11–15'","Đọc to 1 câu có chunk tuần trong bài, rồi retell 45s, dùng ≥ 3 chunk.",null]
 ]};
-const D7 = {tag:["DAY 7 · FLUENCY CHALLENGE","o"], kw:["Sói Fluency"], pimType:"Fluency Challenge", pim:()=>P.fluency(), steps:[
-  ["0–2'","Không ôn trước. Thử xem chunk nào tự bật ra.",null],
-  ["2–12'","Copy từ khóa, bật Voice mode. Nói tự do 1–2 phút + 2 câu follow-up bất ngờ. Cuối buổi ChatGPT chấm điểm nói và từng chunk 🟢🟡🔴.",null],
-  ["12–17'",SUM_STEP,null,"mistake"]
+const D7 = {tag:["DAY 7 · FLUENCY CHALLENGE","o"], kw:["Sói Fluency"], pimType:"Fluency Challenge", pim:()=>P.fluency(), score:true, steps:[
+  ["0–1'","Không ôn trước. Thử xem chunk nào tự bật ra.",null],
+  ["1–11'","Copy từ khóa, bật Voice mode. Nói tự do 1–2 phút + 2 câu follow-up bất ngờ. Cuối buổi ChatGPT chấm điểm nói và từng chunk 🟢🟡🔴.",null],
+  ["11–15'",SUM_STEP,null,"mistake"]
 ]};
-// Buổi tối: Pimsleur Mode rút gọn (bước 4 chỉ 2 tình huống). twist: cách đổi bối cảnh ở bước 4
-const NIGHT_S = twist => ({tag:["SITUATION","s"], kw:["Sói Situation"], pimType:"Sói Situation", pim:()=>situationPrompt(2, twist), steps:[
-  R_NIGHT,
-  ["3–14'",SIT_STEP,null],
-  ["14–18'",SUM_STEP,null,"mistake"]
-]});
 const NIGHT_REFLEX = {tag:["PHẢN XẠ 3 GIÂY","s"], steps:[
   R_NIGHT,
-  ["3–11'","8 tình huống rất ngắn, trả lời trong ~3 giây bằng chunk phù hợp. Mục tiêu: nối thẳng tình huống với cụm tiếng Anh, không dịch.",P.reflex],
-  ["11–15'","Chunk nào chưa dùng lần nào → ôn lại ngay trong tab Ôn tập.",null,"recall-bank"]
+  ["2–10'","Bật Voice mode. 6 tình huống rất ngắn, trả lời trong ~3 giây bằng chunk phù hợp. Mục tiêu: nối thẳng tình huống với cụm tiếng Anh, không dịch.",P.reflex],
+  ["10–12'","Chunk nào chưa dùng lần nào → ôn lại ngay trong tab Ôn tập.",null,"recall-bank"]
 ]};
 const NIGHT_REVIEW = {tag:["WEEKLY REVIEW","x"], steps:[
-  ["0–5'","Ôn Chunk Bank lần cuối, chấm 🟢🟡🔴 theo kết quả Fluency Challenge. Chunk 🔴🟡 sẽ tự quay lại các tuần sau.",null,"recall-bank"],
-  ["5–10'","Làm bảng tự kiểm tra tuần, viết ghi chú.",null,"more"],
-  ["10–12'","Chọn chủ đề tuần sau (tab Tiến độ).",null,"more"]
+  ["0–4'","Ôn Chunk Bank lần cuối, chấm 🟢🟡🔴 theo kết quả Fluency Challenge. Chunk 🔴🟡 sẽ tự quay lại các tuần sau.",null,"recall-bank"],
+  ["4–8'","Làm bảng tự kiểm tra tuần, viết ghi chú.",null,"more"],
+  ["8–10'","Chọn chủ đề tuần sau (tab Tiến độ).",null,"more"]
 ]};
+// Tối: Situation và Phản xạ xen kẽ
 const PLAN = {
   1:{noon:D1, night:NIGHT_S()},
-  2:{noon:D2, night:NIGHT_S()},
+  2:{noon:D2, night:NIGHT_REFLEX},
   3:{noon:D3, night:NIGHT_S()},
   4:{noon:D4, night:NIGHT_REFLEX},
   5:{noon:D5, night:NIGHT_S("the other person disagrees with me, or I need to be more polite, or my first choice is not available")},
@@ -578,12 +569,12 @@ function rToday(){
     <div class="muted" style="margin-top:6px">Bối cảnh hôm nay: <b>${esc(ctxOf())}</b></div>
     ${dn<=2 && !bank().length ? `<div class="row"><button class="ghost sm" id="newTopic">🎲 Chủ đề khác</button></div>` : ""}
     <div class="muted" style="margin-top:6px">Cả 7 ngày dùng một chủ đề, mỗi ngày một bối cảnh khác. Chủ đề nên là thứ bạn thật sự cần nói.</div></div>`;
-  h += block("☀ Trưa · 20–25'", plan.noon, "n", log);
-  h += block("🌙 Tối · 15–20'", plan.night, "t", log);
+  h += block("☀ Trưa · 15'", plan.noon, "n", log);
+  h += block("🌙 Tối · 15'", plan.night, "t", log);
   const b = bank();
   h += `<div class="card"><h2>📌 Chunk Bank tuần này (${b.length}/${BANK_MAX})</h2>
     <div class="tip" style="margin-bottom:8px">${bankMsg()}</div>
-    ${b.length ? b.map(c=>chunkCard(c,true)).join("") : `<div class="muted">Chưa có. Tạo ở Day 1, bước 9–13'.</div>`}
+    ${b.length ? b.map(c=>chunkCard(c,true)).join("") : `<div class="muted">Chưa có. Tạo ở Day 1, bước 10–15'.</div>`}
     <div class="row">${quota()>0 ? `<button class="sm" data-act="add">+ Thêm chunk</button>` : ""}
     ${b.length ? `<button class="ghost sm" id="cardCopy">📋 Copy Practice Card</button>` : ""}</div></div>`;
   const r = recycle();
@@ -604,6 +595,7 @@ function rToday(){
   });
   $("#tab-today").querySelectorAll("[data-out]").forEach(ta=>ta.onchange=()=>{ weekLog()[ta.dataset.out] = ta.value.trim(); save(); toast("Đã lưu dàn ý."); });
   const rl = $("#rlCopy"); if(rl) rl.onclick = ()=>copy(P.realListen());
+  $("#tab-today").querySelectorAll("[data-timer]").forEach(btn=>btn.onclick=()=>timerToggle(btn.dataset.timer));
   $("#tab-today").querySelectorAll("[data-copy]").forEach(btn=>btn.onclick=()=>{
     const [part,i] = btn.dataset.copy.split(":"); const blk = part==="n"?plan.noon:plan.night;
     copy(blk.steps[+i][2]());
@@ -623,9 +615,32 @@ function rToday(){
     mi.nextElementSibling.onclick = add; mi.onkeydown = e=>{ if(e.key==="Enter") add(); };
   });
 }
+// ⏱ Đếm ngược 15 phút cho mỗi buổi. Hết giờ thì dừng, xin SESSION SUMMARY.
+const SESSION_MIN = 15;
+let sTimer = {part:null, end:0, h:null};
+function timerLabel(part){
+  if(sTimer.part!==part) return `⏱ ${SESSION_MIN}'`;
+  const s = Math.max(0, Math.round((sTimer.end - Date.now())/1000));
+  return `⏹ ${Math.floor(s/60)}:${pad(s%60)}`;
+}
+function timerTick(){
+  document.querySelectorAll("[data-timer]").forEach(b=>b.textContent = timerLabel(b.dataset.timer));
+  if(sTimer.part && Date.now() >= sTimer.end){
+    clearInterval(sTimer.h); sTimer = {part:null, end:0, h:null}; buzz([300,150,300]);
+    toast("⏱ Hết 15 phút. Dừng lại, nhắn ChatGPT \"Please write the SESSION SUMMARY\" rồi dán kết quả.", 6000);
+    timerTick();
+  }
+}
+function timerToggle(part){
+  const on = sTimer.part===part;
+  clearInterval(sTimer.h); sTimer = {part:null, end:0, h:null};
+  if(!on){ sTimer = {part, end:Date.now()+SESSION_MIN*60000, h:setInterval(timerTick, 1000)}; toast(`Bắt đầu ${SESSION_MIN} phút.`); }
+  timerTick();
+}
 function block(title, b, part, log){
   const ch = `<a class="btn ghost sm" href="https://chatgpt.com/" target="_blank" rel="noopener" style="padding:5px 10px;font-size:13px">Mở ChatGPT</a>`;
-  let h = `<div class="card"><h2>${title} <span class="tag ${b.tag[1]}">${b.tag[0]}</span></h2>`;
+  let h = `<div class="card"><h2>${title} <span class="tag ${b.tag[1]}">${b.tag[0]}</span>
+    <button class="ghost sm" data-timer="${part}" style="margin-left:auto;padding:4px 9px;font-size:12px">${timerLabel(part)}</button></h2>`;
   if(b.note) h += `<div class="muted" style="margin-bottom:6px">${b.note}</div>`;
   if(b.kw) h += `<div class="kw">🔑 ${b.kw.map((k,j)=>`<button class="sm" data-kw="${part}:${j}">📋 ${esc(k)}</button>`).join(" ")}<span style="margin-left:auto">${ch}</span></div>
     <div class="muted" style="margin-bottom:4px">Bấm để copy từ khóa kèm chủ đề tuần, bối cảnh hôm nay và chunks cần dùng.</div>`;
@@ -686,7 +701,7 @@ function findChunk(item){
   const cands = S.chunks.map(c=>({c, k:normChunk(c.text)})).filter(x=>x.k);
   return (cands.find(x=>x.k===n) || cands.filter(x=>n.includes(x.k) || x.k.includes(n)).sort((a,b)=>b.k.length-a.k.length)[0] || {}).c || null;
 }
-// Đọc SESSION SUMMARY: chấm chunk, lưu lỗi mới. Không thấy khung thì trả về null. Dùng cho buổi học và Bingo.
+// Đọc SESSION SUMMARY: chấm chunk, lưu lỗi mới. Không thấy khung thì trả về null. Dùng cho buổi học.
 const NO_SUM = "Không thấy khung SESSION SUMMARY. Hãy dán đúng phần ChatGPT gửi cuối buổi.";
 function readSummary(text){
   const r = parseSummary(text);
@@ -706,7 +721,7 @@ function readSummary(text){
   return {r, ok, need, miss, nErr, sc, wt};
 }
 const sumToast = x => toast(`Đã chấm 🟢 ${x.ok.size} · 🟡🔴 ${x.need.size} chunk, lưu ${x.nErr} lỗi mới${x.wt.nAv||x.wt.nRep ? ` · lỗi cũ: tránh ${x.wt.nAv}, mắc lại ${x.wt.nRep}` : ""}${x.wt.fixed.length ? ` · ✓ đã sửa: ${x.wt.fixed.map(m=>"#"+m.no).join(", ")}` : ""}${x.miss.length?`. Không khớp: ${x.miss.join(", ")}`:""}`, 5000);
-// Lưu 1 buổi vào log ngày (mỗi phần trưa/tối/Bingo chỉ giữ 1 bản ghi)
+// Lưu 1 buổi vào log ngày (mỗi phần trưa/tối chỉ giữ 1 bản ghi)
 function logSession(log, part, type, x){
   log.sessions = (log.sessions||[]).filter(s=>s.part!==part);
   log.sessions.push({part, type:type||x.r.type||"Session", topic:x.r.topic||"", ok:[...x.ok].map(c=>c.id), need:[...x.need].map(c=>c.id), err:x.nErr, next:splitItems(x.r.next), sc:x.sc, t:Date.now()});
@@ -848,423 +863,295 @@ function rRecall(){
   bindCommon($("#tab-recall"));
 }
 
-// ---------- 🎮 Chơi: Vòng quay 30 giây + Bingo chunk ----------
-// Cảnh cho Vòng quay, cùng thứ tự với TOPICS[i].c[j]:
-// [emoji, tên cảnh, bối cảnh, người nói với bạn, câu họ nói (EN), nghĩa (VI), câu bắt đầu gợi ý, câu trả lời mẫu, nhóm chức năng]
-// Nhóm: adv khuyên/đề nghị · req nhờ/hỏi lịch sự · prob nêu vấn đề · opin ý kiến/lựa chọn · past kể chuyện đã xảy ra · plan kế hoạch
-const SCENES = [
- [ // Work and colleagues
-  ["👥📊🗣️","Họp nhóm","Họp nhóm sáng thứ Hai.","Sếp","So, how's your part of the project going?","Phần việc của bạn trong dự án sao rồi?","So, as for my part…","It's going quite well. I've finished the design, and now I'm testing it. The only problem is that I'm still waiting for data from the sales team, so I might need two more days.","prob,plan"],
-  ["🙋📅🏖️","Xin sếp nghỉ 1 ngày","Bạn cần nghỉ thứ Sáu tuần sau vì việc gia đình.","Sếp","Yes? What can I do for you?","Ừ, có việc gì thế?","Do you have a minute? It's about next Friday…","Do you have a minute? I was wondering if I could take next Friday off. I have a family event. I'll finish my tasks before Thursday, and Lan can cover for me.","req,plan"],
-  ["⏳📁😰","Trễ deadline","Báo cáo phải nộp chiều nay nhưng còn thiếu số liệu.","Sếp","Is the report ready for this afternoon?","Báo cáo kịp chiều nay chứ?","I'm afraid…","I'm afraid it won't be ready this afternoon. The thing is, I still don't have the numbers from finance. Could I send it tomorrow morning instead? I'll call them right now.","prob,req"],
-  ["🤔💬🤝","Không đồng ý với đồng nghiệp","Đồng nghiệp muốn đổi cách làm, bạn thấy cách cũ ổn hơn.","Đồng nghiệp","I think we should change the whole process. What do you think?","Mình nghĩ nên đổi cả quy trình. Bạn thấy sao?","I see your point, but…","I see your point, but I'd rather keep the current process for now. It works, and the team knows it well. Maybe we could test your idea on one small project first?","opin,adv"],
-  ["💻🚀📈","Kể về dự án đang làm","Một đồng nghiệp mới hỏi chuyện.","Đồng nghiệp mới","What are you working on at the moment?","Dạo này bạn đang làm gì?","Right now I'm working on…","Right now I'm working on a new app for our customers. I'm in charge of the payment part. It's a bit stressful, but I'm learning a lot. What about you?","opin,plan"],
-  ["🍜☕😄","Nói chuyện giờ ăn trưa","Ăn trưa cùng đồng nghiệp.","Đồng nghiệp","How was your weekend?","Cuối tuần của bạn thế nào?","It was nice, thanks. I…","It was nice, thanks. I planned to go hiking, but it rained, so I ended up staying home and watching films. It was actually quite relaxing. How about yours?","past"]
- ],
- [ // Travel and transport
-  ["✈️⏰😩🧳","Chuyến bay bị hoãn","Chuyến bay trễ 3 tiếng, bạn sợ lỡ chuyến nối.","Nhân viên hãng bay","Hello, how can I help you?","Xin chào, tôi giúp gì được ạ?","Excuse me, my flight has been delayed and…","Hi. My flight to Singapore has been delayed by three hours, and I'm worried about missing my connection. Is there an earlier flight? If not, could you help me rebook it?","prob,req"],
-  ["🏨🔑🛎️","Nhận phòng khách sạn","Bạn đến sớm hơn giờ nhận phòng 3 tiếng.","Lễ tân","Good morning. Check-in is at 2 pm. How can I help?","Chào anh/chị, 2 giờ chiều mới nhận phòng. Tôi giúp gì được?","Hi, I have a reservation under the name…","Hi, I have a reservation under the name Nguyen. I know I'm early, but I was wondering if the room is ready. If not, could I leave my bags here and come back later?","req"],
-  ["🗺️📍🔋","Hỏi đường","Bạn lạc ở thành phố lạ, điện thoại sắp hết pin.","Người đi đường","Are you okay? You look lost.","Bạn ổn không? Trông như bị lạc.","Yes, a bit, actually…","Yes, a bit, actually. I'm trying to get to the central station, but my phone is almost dead. Could you tell me which way to go? Is it close enough to walk?","req,prob"],
-  ["🚗🚦🛵","Kẹt xe ở thành phố lớn","Bạn đến muộn 20 phút, mọi người đang chờ.","Bạn bè","Hey, you're late! What happened?","Ơ, bạn đến muộn! Có chuyện gì thế?","I'm so sorry. The traffic was…","I'm so sorry. The traffic was terrible. I left home early, but there was an accident on the bridge, so I ended up taking a taxi. Next time I'll leave even earlier.","past,prob"],
-  ["🗓️🏞️🎒","Lên kế hoạch đi chơi cuối tuần","Nhóm bạn chưa chốt được đi đâu.","Bạn bè","So where should we go this weekend?","Cuối tuần này mình đi đâu nhỉ?","How about we go to…","How about we go to Ba Vi? It's not too far, and the weather will be nice. I'd suggest leaving early on Saturday to avoid the traffic. What do you think?","adv,plan,opin"],
-  ["📱🏷️❌","Đặt phòng bị lỗi","Bạn đã trả tiền nhưng khách sạn không thấy đặt phòng.","Lễ tân","Sorry, I can't find your booking.","Xin lỗi, tôi không thấy đặt phòng của anh/chị.","Really? I booked it online…","Really? I booked it online last week and paid already. Here is the confirmation email. Could you check again, please? If there's a problem, I'd like to speak to the manager.","prob,req"]
- ],
- [ // Shopping and money
-  ["📦↩️👕","Trả hàng online","Áo mua online bị sai size.","Tổng đài","Customer service, how can I help?","Chăm sóc khách hàng xin nghe.","Hi, I'm calling about an order…","Hi, I'm calling about an order I received yesterday. The shirt is the wrong size. I ordered a medium, but I got a small. Could I exchange it, or do I need to return it first?","prob,req"],
-  ["🧺💵🤝","Mặc cả ở chợ","Bạn thích một món đồ lưu niệm nhưng giá hơi cao.","Người bán hàng","This one is 500,000 dong.","Cái này 500 nghìn.","It's really nice, but…","It's really nice, but it's a bit expensive for me. To be honest, I saw a similar one for 300,000. Could you do 350,000? If I buy two, can you give me a better price?","req,opin"],
-  ["🏦💳❓","Phí ngân hàng bất ngờ","Tài khoản bị trừ một khoản phí lạ.","Nhân viên ngân hàng","Good morning. What can I do for you today?","Chào anh/chị, hôm nay tôi giúp gì được?","I noticed a fee on my account…","Good morning. I noticed a fee on my account, and I don't understand it. It says service fee, 50,000 dong. Could you explain what it is? I'd like to cancel it if possible.","prob,req"],
-  ["🐷💰📉","Tiết kiệm tiền","Bạn thân muốn học cách tiết kiệm.","Bạn thân","How do you save money every month?","Bạn tiết kiệm tiền mỗi tháng kiểu gì?","Honestly, the main thing is…","Honestly, the main thing is to save first and spend later. On payday, I move 20 percent to another account. I'd suggest trying it for three months. You won't even notice the money is gone.","adv,opin"],
-  ["📱⚖️📱","So sánh 2 điện thoại","Bạn phân vân giữa hai mẫu điện thoại.","Nhân viên cửa hàng","Which one are you interested in?","Anh/chị quan tâm mẫu nào?","I'm trying to decide between these two…","I'm trying to decide between these two. This one has a better camera, but the other one has a bigger battery. I'd rather have a longer battery, actually. Which one do most people buy?","opin,req"],
-  ["🚚📦😕","Giao nhầm hàng","Bạn nhận được gói hàng không phải của mình.","Tổng đài giao hàng","Hello, delivery service. How can I help?","Dịch vụ giao hàng xin nghe.","Hi, I think there's been a mistake…","Hi, I think there's been a mistake with my delivery. I received a package, but it's not mine. The name on it is different. Could someone come and pick it up? And where is my order?","prob,req"]
- ],
- [ // Health and lifestyle
-  ["🩺🤕🏥","Đi khám bác sĩ","Bạn bị đau đầu cả tuần nay.","Bác sĩ","So, what seems to be the problem?","Vậy anh/chị bị làm sao?","I've had a headache for…","I've had a headache for about a week. It usually starts in the afternoon and gets worse at night. I've been working a lot on my computer. To be honest, I'm also not sleeping well.","prob"],
-  ["🥗🍎🍟","Ăn uống lành mạnh","Đồng nghiệp thấy trưa nào bạn cũng ăn salad.","Đồng nghiệp","Why do you eat salad every day now?","Sao dạo này ngày nào bạn cũng ăn salad?","I'm trying to eat healthier, because…","I'm trying to eat healthier, because I gained a few kilos last year. It turns out salad isn't boring if you add chicken and eggs. You should try it with me one day.","opin,adv,past"],
-  ["😴🌙📱","Mất ngủ","Mấy tuần nay bạn ngủ rất kém.","Bạn thân","You look tired. Are you okay?","Trông bạn mệt thế. Ổn không?","Not really. I haven't been sleeping well…","Not really. I haven't been sleeping well lately. I go to bed at midnight, but I keep checking my phone. I ended up sleeping only five hours last night. Do you have any tips?","prob,past"],
-  ["🏃👟💪","Bắt đầu tập thể dục","Bạn muốn rủ bạn cùng đi tập.","Bạn bè","Do you do any exercise?","Bạn có tập thể dục không?","Not yet, but I've been thinking about…","Not yet, but I've been thinking about starting to run. How about running together in the park? We could go twice a week, after work. It's easier when you have a partner.","adv,plan"],
-  ["😫💼🔥","Căng thẳng vì công việc","Bạn quá tải, muốn xin bớt việc.","Sếp","You wanted to talk to me?","Bạn muốn nói chuyện với tôi à?","Yes. Can I be honest with you about…","Yes. Can I be honest with you about my workload? I have three projects at the same time, and I'm working late every day. I was wondering if someone could help me with one of them.","prob,req"],
-  ["💊🤧🏪","Tả triệu chứng ở hiệu thuốc","Bạn bị đau họng và sổ mũi.","Dược sĩ","Hi, what can I get for you?","Chào bạn, bạn cần mua gì?","Hi, I've got a sore throat and…","Hi, I've got a sore throat and a runny nose. It started two days ago. I don't have a fever. What would you recommend? I'd rather not take anything too strong.","prob,req"]
- ],
- [ // Home and neighbours
-  ["🏠🔑📝","Thuê căn hộ","Bạn vừa đi xem một căn hộ.","Chủ nhà","So, what do you think of the apartment?","Bạn thấy căn hộ thế nào?","I really like the place…","I really like the place. It's bright and close to my office. I was wondering if the rent includes water and internet. And could I move in at the start of next month?","req,opin"],
-  ["❄️🔧🥵","Điều hòa hỏng","Trời 38 độ mà điều hòa không chạy.","Chủ nhà","Hello? Is everything okay with the apartment?","Alo? Căn hộ có ổn không?","Not really. The air conditioner…","Not really. The air conditioner has stopped working, and it's 38 degrees today. I tried turning it off and on, but nothing happened. Could you send someone to fix it today, please?","prob,req"],
-  ["🔊🎶😠","Hàng xóm ồn ào","Hàng xóm mở nhạc to đến nửa đêm.","Hàng xóm","Oh, hi. Can I help you?","Ồ, chào. Có việc gì thế?","Hi, sorry to bother you, but…","Hi, sorry to bother you, but the music is quite loud, and it's almost midnight. I have to get up early for work. Would you mind turning it down a bit? Thanks, I really appreciate it.","req,prob"],
-  ["📞🧰🚿","Gọi thợ sửa","Vòi nước nhà tắm bị rò.","Thợ sửa","Hello, repair service.","Dịch vụ sửa chữa xin nghe.","Hi, I've got a leak…","Hi, I've got a leak in my bathroom. The water is coming from under the sink, and it's getting worse. Is there any chance someone could come this afternoon? How much will it cost?","prob,req"],
-  ["🧹🍽️🧺","Chia việc nhà","Bạn muốn chia lại việc nhà.","Người ở cùng","What did you want to talk about?","Bạn muốn nói chuyện gì thế?","I think we need to talk about…","I think we need to talk about the housework. Right now I'm doing most of it. How about we make a simple plan? You cook and I clean, and we change every week.","adv,prob"],
-  ["📦🚚🏡","Chuyển nhà","Bạn vừa chuyển nhà xong.","Bạn bè","How was moving house?","Chuyển nhà thế nào rồi?","It was quite stressful, to be honest…","It was quite stressful, to be honest. The truck came late, and a box of plates broke. But it turned out fine in the end. The new place is quieter, and I love it.","past,opin"]
- ],
- [ // Friends and free time
-  ["📅🔄😅","Đổi kế hoạch với bạn","Bạn phải hủy buổi gặp tối nay.","Bạn thân","Hey! Are we still meeting tonight?","Ê! Tối nay vẫn gặp nhau chứ?","I'm really sorry, but something came up…","I'm really sorry, but something came up at work, and I have to stay late. Could we meet on Saturday instead? I'll pay for the coffee to say sorry.","req,plan"],
-  ["🎉🗓️☀️","Kế hoạch cuối tuần","Đồng nghiệp hỏi chuyện cuối tuần.","Đồng nghiệp","Any plans for the weekend?","Cuối tuần có kế hoạch gì không?","I haven't decided yet, but I might…","I haven't decided yet, but I might visit my parents on Saturday. On Sunday I'm planning to just relax at home. What about you? Are you doing anything fun?","plan"],
-  ["🎬🍿⭐","Giới thiệu một bộ phim","Bạn vừa xem một phim rất hay.","Bạn bè","Seen anything good recently?","Dạo này xem phim gì hay không?","Yes! You should definitely watch…","Yes! You should definitely watch Inside Out 2. It's funny, but it also makes you think about your feelings. I'd suggest watching it at the cinema, because the sound is great.","adv,opin"],
-  ["☕🪑📖","Văn hóa cà phê","Một người bạn nước ngoài tò mò về cà phê Việt.","Bạn nước ngoài","Why do people here drink so much coffee?","Sao người ở đây uống cà phê nhiều thế?","Coffee is a big part of life here…","Coffee is a big part of life here. People meet friends, work, or just sit and watch the street. To be honest, I drink two cups a day. You should try egg coffee. It's amazing.","opin,adv"],
-  ["📩🍲🙂","Rủ ai đó đi chơi","Bạn muốn rủ một người mới quen đi ăn.","Người mới quen","Hi! What's up?","Chào! Có gì không?","Are you free this Saturday? I was thinking…","Hi! Are you free this Saturday? I was thinking we could try that new Korean restaurant near the lake. I heard it's really good. If Saturday doesn't work, how about Sunday?","req,adv,plan"],
-  ["🎸📷🧩","Sở thích mới","Bạn mới bắt đầu một sở thích.","Bạn bè","What do you do in your free time these days?","Dạo này rảnh bạn hay làm gì?","Recently I've started…","Recently I've started playing the guitar. I was bored at home, so I bought a cheap one online. It turns out it's harder than I thought, but I practise twenty minutes every evening.","past,opin"]
- ],
- [ // Food and eating out
-  ["🛵🍱📱","Đặt đồ ăn giao tận nơi","Đồ ăn giao trễ 1 tiếng và đã nguội.","Tổng đài app giao đồ ăn","Hello, how can I help you with your order?","Xin chào, đơn hàng của bạn có vấn đề gì ạ?","Hi, my order arrived an hour late and…","Hi, my order arrived an hour late, and the food was cold. I paid extra for fast delivery. I'd like a refund for the delivery fee, please. Could you check what happened?","prob,req"],
-  ["📞🍽️👥","Đặt bàn","Bạn đặt bàn cho 6 người tối thứ Bảy.","Nhân viên nhà hàng","Good evening, Lotus Restaurant.","Nhà hàng Lotus xin nghe.","Hi, I'd like to book a table for…","Hi, I'd like to book a table for six people on Saturday evening, around 7 pm. Is it possible to sit near the window? One of us is vegetarian. Do you have vegetarian dishes?","req,plan"],
-  ["🍝❌🙋","Món ăn có vấn đề","Món mang ra không phải món bạn gọi.","Phục vụ","Is everything okay with your meal?","Món ăn ổn chứ ạ?","Excuse me, I think this isn't what I ordered…","Excuse me, I think this isn't what I ordered. I asked for the beef noodles, but this is chicken. It's okay, but could you change it, please? I'm not in a hurry.","prob,req"],
-  ["🍜🇻🇳😋","Giới thiệu món Việt","Một người nước ngoài hỏi nên ăn gì.","Khách nước ngoài","What Vietnamese food should I try first?","Tôi nên thử món Việt nào trước?","If you only try one thing, it should be…","If you only try one thing, it should be bun cha. It's grilled pork with noodles and fresh herbs. I'd suggest going to a small local place, not a tourist restaurant. It's cheaper and better.","adv,opin"],
-  ["🍳🥘🏠","Nấu ăn ở nhà","Bạn bè hỏi về thói quen nấu ăn.","Bạn bè","Do you cook at home much?","Bạn có hay nấu ăn ở nhà không?","Actually, I cook at home most days, because…","Actually, I cook at home most days, because it's healthier and cheaper. I'm not a great cook, though. Last week I tried to make pho, but I ended up ordering it online.","past,opin"],
-  ["🥢🍻👔","Đi ăn với đồng nghiệp","Cả phòng nhờ bạn chọn quán liên hoan.","Đồng nghiệp","Where should we go for the team dinner?","Liên hoan phòng mình đi đâu nhỉ?","How about that place near the office?","How about that hotpot place near the office? It's big enough for twelve people, and the price is reasonable. I'd suggest booking today, because Friday nights are always busy.","adv,opin,plan"]
- ],
- [ // Technology and social media
-  ["📱💥😩","Điện thoại có vấn đề","Điện thoại mới mua cứ tự tắt nguồn.","Nhân viên bảo hành","What's the problem with your phone?","Điện thoại của anh/chị bị sao?","I bought this phone last week, and it keeps…","I bought this phone last week, and it keeps turning off by itself, even with a full battery. I've already restarted it. Could you repair it under warranty, or can I get a new one?","prob,req"],
-  ["📸👍💬","Dùng mạng xã hội","Bạn bè hỏi về thói quen lướt mạng.","Bạn bè","How much time do you spend on social media?","Bạn dùng mạng xã hội bao lâu mỗi ngày?","Probably too much, to be honest…","Probably too much, to be honest. Maybe three hours a day. I keep checking it between tasks, and then I lose track of time. I'd suggest turning off notifications. It really helped me.","opin,adv"],
-  ["🏠💻☕","Làm việc ở nhà","Sếp hỏi ý kiến về làm việc ở nhà.","Sếp","How do you find working from home?","Bạn thấy làm việc ở nhà thế nào?","Overall it works well, but…","Overall it works well, but it's hard to stop working in the evening. I save time on traffic, which is great. I'd rather work from home two days a week and come to the office the rest.","opin"],
-  ["🔒👀🌐","Quyền riêng tư online","Một app đòi truy cập quá nhiều.","Bạn bè","This app wants access to all my contacts. Is that normal?","App này đòi truy cập hết danh bạ. Có bình thường không?","I don't feel comfortable with apps that…","I don't feel comfortable with apps that ask for so much. Why does a photo app need your contacts? I'd suggest saying no. If it doesn't work without it, just find another app.","adv,opin"],
-  ["🆕📲✨","Thử ứng dụng mới","Bạn đang dùng một app rất tiện.","Đồng nghiệp","What's that app you're using?","Bạn đang dùng app gì thế?","It's a … app. It's really useful for…","It's a to-do list app. It's really useful for planning my week. I started using it last month, and it turns out I'm much more organised now. You should try it. It's free.","adv,past"],
-  ["👵📱❓","Giải thích công nghệ cho bố mẹ","Bố mẹ không biết gọi video.","Bố mẹ","How do I make a video call? I always press the wrong button.","Gọi video kiểu gì con? Bố/mẹ toàn bấm nhầm.","It's easy. First, you just…","It's easy. First, you open Zalo and find my name. Then you press the small camera icon at the top. Don't press the phone icon. Let's try it together now, and I'll answer.","adv"]
- ],
- [ // Learning and self-improvement
-  ["🎯🧠📚","Học kỹ năng mới","Bạn bè hỏi bạn đang học gì.","Bạn bè","What are you learning these days?","Dạo này bạn đang học gì?","These days I'm learning how to…","These days I'm learning how to edit videos. I want to make short videos for my work. I watch one tutorial every evening. It turns out it's more fun than I expected.","past,plan"],
-  ["🤝💼🎤","Phỏng vấn xin việc","Câu hỏi đầu tiên của buổi phỏng vấn.","Người phỏng vấn","Tell me about yourself.","Hãy giới thiệu về bản thân.","Sure. I've been working as a…","Sure. I've been working as a software tester for five years. I enjoy finding problems before customers do. Recently I've been learning automation, and I'm looking for a role where I can use it more.","past,plan"],
-  ["📝🎯📆","Đặt mục tiêu","Đầu năm, đồng nghiệp hỏi mục tiêu.","Đồng nghiệp","What's your main goal this year?","Mục tiêu chính năm nay của bạn là gì?","This year, my main goal is to…","This year, my main goal is to speak English more confidently at work. I'm planning to practise thirty minutes every day. I'm also going to join one English meeting a week.","plan"],
-  ["💻🎓📺","Khóa học online","Bạn định đăng ký một khóa học khá đắt.","Bạn thân","Are you really going to pay for that course?","Bạn định trả tiền khóa học đó thật à?","I'm thinking about it…","I'm thinking about it. It's expensive, but the teacher is very good. To be honest, I'd rather pay for one good course than watch random free videos. I'm going to try the free lesson first.","opin,plan"],
-  ["💡🫂🗨️","Khuyên một người bạn","Bạn của bạn chán việc.","Bạn thân","I hate my job. I'm thinking of quitting.","Mình ghét công việc này. Đang tính nghỉ.","I understand. But if I were you, I'd…","I understand. But if I were you, I'd look for a new job first, before quitting. I'd also suggest talking to your manager. Maybe you can change teams. What exactly do you hate about it?","adv"],
-  ["🇬🇧📖🚀","Hành trình học tiếng Anh","Đồng nghiệp nước ngoài khen tiếng Anh của bạn.","Đồng nghiệp nước ngoài","Your English is good. How did you learn?","Tiếng Anh của bạn tốt đấy. Bạn học kiểu gì?","Thank you! I've been learning English for…","Thank you! I've been learning English for a long time, but what helped most was speaking every day. I use useful phrases again and again. I'd suggest finding a speaking partner.","past,adv"]
- ]
-];
-// Biến tấu (từ cấp 3): [emoji, tiếng Việt, tiếng Anh cho prompt]
-const TWISTS = [
- ["⏱️","Bạn đang rất vội","you are in a hurry"],
- ["🎩","Phải thật lịch sự","you must be very polite"],
- ["😤","Bạn đang bực nhưng phải giữ lịch sự","you are annoyed but must stay polite"],
- ["😂","Trả lời theo kiểu hài hước","make it a bit funny"],
- ["🙅","Bạn không đồng ý với người kia","you disagree with the other person"],
- ["⏪","Kể như chuyện đã xảy ra hôm qua","it happened yesterday, tell it in the past"],
- ["❓","Kết thúc bằng 1 câu hỏi lại","end with a question back"],
- ["🚫","Lựa chọn đầu tiên của bạn không còn","your first choice is not available"],
- ["📞","Bạn đang nói qua điện thoại","you are on the phone"]
-];
-// Cấp: sau mỗi 5 lượt 😎 lên 1 cấp. t = giây nói, n = số chunk, frame = hiện sẵn câu bắt đầu, twist = có biến tấu
-const SPIN_LV = [
-  {t:20, n:1, frame:true,  twist:false, say:"2–3 câu"},
-  {t:20, n:1, frame:false, twist:false, say:"2–3 câu"},
-  {t:30, n:1, frame:false, twist:true,  say:"3–4 câu"},
-  {t:45, n:2, frame:false, twist:true,  say:"4–5 câu"}
-];
-const SPIN_UP = 5;
-const FACE = {G:"😎", Y:"🙂", R:"😵"};
+// ---------- 🎮 Chơi: ⚡ Chunk Rush 60 giây + 🔍 Săn lỗi ----------
+// Trò chơi tùy chọn, ngoài 30 phút/ngày. Không cần ChatGPT. Dữ liệu trong S.game (xuất/nhập file cùng dữ liệu chính).
 const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
-const pickOne = a => a[Math.floor(Math.random()*a.length)];
 const buzz = p => { try{ if(navigator.vibrate) navigator.vibrate(p); }catch(e){} };
 // Đọc to câu tiếng Anh bằng giọng có sẵn của máy (không cần mạng)
 function sayEn(t){
   try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = "en-US"; u.rate = 0.9; speechSynthesis.speak(u); }
   catch(e){ toast("Máy này không đọc được."); }
 }
-// Dữ liệu game nằm trong S.game (xuất/nhập file cùng dữ liệu chính)
 function gData(){
   const g = S.game || (S.game = {});
-  if(!g.spin) g.spin = {};
-  ["cool","best","combo","pts","n"].forEach(k=>{ if(typeof g.spin[k]!=="number") g.spin[k] = 0; });
+  ["rush","hunt"].forEach(k=>{ const o = g[k] || (g[k] = {}); ["best","n","pts"].forEach(x=>{ if(typeof o[x]!=="number") o[x] = 0; }); });
   if(!Array.isArray(g.days)) g.days = [];
   return g;
 }
 function gPlayed(){ const g = gData(); if(!g.days.includes(TODAY())){ g.days.push(TODAY()); g.days = g.days.slice(-90); } }
 function gStreak(){ const d = new Set(gData().days); let n = 0, t = TODAY(); if(!d.has(t)) t = addDays(t,-1); while(d.has(t)){ n++; t = addDays(t,-1); } return n; }
-const spinLvIdx = () => Math.min(SPIN_LV.length-1, Math.floor(gData().spin.cool/SPIN_UP));
 
-let GS = {game:"spin", phase:"idle", card:null, res:null, audio:null, recOn:false, lastIds:[], lastScene:""};   // phase: idle | read | talk | check | done
-let gTimer = null, gRec = null;
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let GS = {game:"rush", phase:"idle", voice:!!SR, mode:"tap", pool:[], q:[], cur:null, items:[], combo:0, pts:0, end:0, heard:"", flash:null, res:null, h:null};
+let gTimer = null, gRecog = null, gFlash = null;
 function gameStop(){
   if(gTimer){ clearInterval(gTimer); gTimer = null; }
-  recStop();
+  clearTimeout(gFlash); recogStop();
   try{ speechSynthesis.cancel(); }catch(e){}
-  if(["read","talk"].includes(GS.phase)){ GS.phase = "idle"; GS.card = null; }
+  if(GS.phase==="play"){ GS.phase = "idle"; GS.cur = null; GS.flash = null; }
 }
-const gameHtml = () => GS.game==="spin" ? spinHtml() : bingoHtml();
+const gameHtml = () => GS.game==="rush" ? rushHtml() : huntHtml();
+const gameSeg = () => `<div class="seg">${[["rush","⚡ Chunk Rush"],["hunt","🔍 Săn lỗi"]].map(([k,n])=>`<button data-g="${k}" class="${GS.game===k?"on":""}">${n}</button>`).join("")}</div>`;
 function bindGame(root){
   root.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>{ gameStop(); GS.game = b.dataset.g; render(); });
-  root.querySelectorAll("[data-ga]").forEach(b=>b.onclick=async ()=>{
+  root.querySelectorAll("[data-ga]").forEach(b=>b.onclick=()=>{
     const a = b.dataset.ga;
-    if(a==="spin") spinGo();
-    else if(a==="talk"){ if(GS.phase==="read") talkStart(); }
-    else if(a==="end"){ if(GS.phase==="talk") talkEnd(); }
-    else if(a==="hint"){ if(GS.card){ GS.card.hint = true; render(); } }
-    else if(a==="say"){ if(GS.card) sayEn(GS.card.scene.q); }
-    else if(a==="saym"){ if(GS.card) sayEn(GS.card.scene.m); }
-    else if(a==="score") spinScore();
-    else if(a==="ask") copy(spinPrompt(GS.card));
-    else if(a==="vcopy") copy(spinLiveText());
-    else if(a==="vsum") spinLiveSum($("#vSum").value);
-    else if(a==="vpaste"){ try{ $("#vSum").value = await navigator.clipboard.readText(); }catch(e){ toast("Không đọc được clipboard. Bấm giữ ô trên → Dán."); } }
-    else if(a==="bcopy") copy(bingoText());
-    else if(a==="bnew"){ const b0 = gData().bingo; if(!b0 || !b0.hit.some((h,i)=>h && b0.ids[i]) || confirm("Tạo bảng mới? Các ô đã gạch sẽ bị xóa.")){ bingoNew(); render(); } }
-    else if(a==="bsum") bingoSum($("#bSum").value);
-    else if(a==="bpaste"){ try{ $("#bSum").value = await navigator.clipboard.readText(); }catch(e){ toast("Không đọc được clipboard. Bấm giữ ô trên → Dán."); } }
+    if(a==="rgo") rushGo();
+    else if(a==="rflip"){ if(GS.cur && !GS.cur.flip){ GS.cur.flip = true; GS.cur.ms = Date.now()-GS.cur.t0; render(); } }
+    else if(a==="rok") rushAnswer(true);
+    else if(a==="rno") rushAnswer(false);
+    else if(a==="hgo") huntGo();
+    else if(a==="hyes") huntJudge(false);
+    else if(a==="hbad") huntJudge(true);
+    else if(a==="hshow") huntReveal(($("#hFix")||{}).value||"");
+    else if(a==="hnext") huntNext();
+    else if(a==="hsay"){ const it = huntCur(); if(it) sayEn(it.r); }
   });
-  root.querySelectorAll("[data-bc]").forEach(c=>c.onclick=()=>bingoTap(+c.dataset.bc));
-  const ro = $("#gRecOn"); if(ro) ro.onchange = ()=>{ GS.recOn = ro.checked; };
+  const rv = $("#rVoice"); if(rv) rv.onchange = ()=>{ GS.voice = rv.checked; };
+  const hf = $("#hFix"); if(hf) hf.onkeydown = e=>{ if(e.key==="Enter") huntReveal(hf.value); };
 }
-const gameSeg = () => `<div class="seg">${[["spin","🎰 Vòng quay"],["bingo","🎯 Bingo chunk"]].map(([k,n])=>`<button data-g="${k}" class="${GS.game===k?"on":""}">${n}</button>`).join("")}</div>`;
-const chatLink = `<a class="btn ghost sm" href="https://chatgpt.com/" target="_blank" rel="noopener" style="padding:5px 10px;font-size:13px">Mở ChatGPT</a>`;
+const gStats = (o, unit) => `<div class="stats"><div><b>🔥 ${gStreak()}</b>ngày chơi liền</div><div><b>${o.best}</b>kỷ lục ${unit}</div><div><b>${o.n}</b>ván đã chơi</div></div>`;
 
-// ----- 🎰 Vòng quay -----
-// Chunk: ưu tiên chunk cũ đến hạn → 🔴🟡 → Chunk Bank tuần này → còn lại. Chọn ngẫu nhiên trong 5 chunk đầu, tránh lặp lượt trước.
-function spinChunks(n){
-  const seen = new Set(), pool = [];
-  const add = arr => arr.forEach(c=>{ if(!seen.has(c.id)){ seen.add(c.id); pool.push(c); } });
-  add(dueChunks()); add(S.chunks.filter(c=>c.status!=="G").sort((a,b)=>RANK[a.status]-RANK[b.status])); add(bank()); add(S.chunks);
-  const last = new Set(GS.lastIds||[]), top = pool.filter(c=>!last.has(c.id)).slice(0, Math.max(5, n));
-  return shuffle(top.length >= n ? top : pool).slice(0,n);
-}
-// Nhóm chức năng của chunk, đoán từ chữ của chunk và phần nghĩa. Dùng để chọn cảnh hợp với chunk.
-const GROUP_RX = {
-  adv:/suggest|recommend|should|why don't|how about|what about|if i were|let's|khuyên|đề nghị|gợi ý|rủ/,
-  req:/could you|would you|can i|could i|may i|mind|wondering|any chance|nhờ|xin |xin phép|lịch sự|yêu cầu/,
-  prob:/thing is|afraid|problem|issue|unfortunately|vấn đề|phàn nàn|sự cố/,
-  opin:/think|rather|honest|opinion|prefer|ý kiến|lựa chọn|nói thật|thích hơn|so sánh|quan điểm/,
-  past:/ended up|turn(?:ed|s) out|used to|hóa ra|kết quả|đã từng|kể lại/,
-  plan:/going to|planning|might|thinking (?:about|of)|kế hoạch|dự định|sắp/
-};
-const chunkGroups = c => { const s = (c.text+" "+(c.fn||"")).toLowerCase(); return Object.keys(GROUP_RX).filter(k=>GROUP_RX[k].test(s)); };
-// Cảnh: hợp nhóm chức năng của chunk; ưu tiên chủ đề tuần (chunk loại T: chủ đề tuần của chunk đó); không lặp cảnh lượt trước
-function sceneFor(chunks){
-  const gs = new Set(chunks.flatMap(chunkGroups));
-  const all = SCENES.flatMap((arr,t)=>arr.map((s,j)=>({t, j, s})));
-  const fit = x => !gs.size || x.s[8].split(",").some(g=>gs.has(g));
-  const c0 = chunks[0], wt = c0 && c0.kind==="T" ? (S.log["w"+c0.week]||{}).topic : null, tn = wt || topicName();
-  const fresh = p => p.filter(x=>x.t+":"+x.j!==GS.lastScene);
-  let pool = fresh(all.filter(x=>fit(x) && TOPICS[x.t].n===tn));
-  if(!pool.length || (!wt && Math.random()<0.4)) pool = fresh(all.filter(fit));
-  if(!pool.length) pool = fresh(all);
-  const x = pickOne(pool), s = x.s; GS.lastScene = x.t+":"+x.j;
-  return {e:s[0], h:s[1], d:s[2], w:s[3], q:s[4], qv:s[5], o:s[6], m:s[7], en:TOPICS[x.t].c[x.j], topic:TOPICS[x.t].n};
-}
-function spinGo(){
-  if(!S.chunks.length){ toast("Cần ít nhất 1 chunk để chơi. Thêm chunk ở tab Hôm nay."); return; }
-  gameStop();
-  const lv = SPIN_LV[spinLvIdx()], chunks = spinChunks(lv.n);
-  if(GS.audio){ URL.revokeObjectURL(GS.audio); GS.audio = null; }
-  Object.assign(GS, {phase:"read", res:null, lastIds:chunks.map(c=>c.id),
-    card:{chunks, scene:sceneFor(chunks), twist:lv.twist ? pickOne(TWISTS) : null, t:lv.t, n:lv.n, frame:lv.frame, say:lv.say, hint:false}});
-  render(); window.scrollTo(0,0);
-}
-function phaseTimer(){
-  clearInterval(gTimer);
-  gTimer = setInterval(()=>{
-    if(GS.phase!=="talk") return;
-    GS.left--;
-    if(GS.left<=0){ talkEnd(); return; }
-    if(GS.left===5) buzz(150);
-    ringUpdate();
-  }, 1000);
-}
-function talkStart(){ try{ speechSynthesis.cancel(); }catch(e){} GS.phase = "talk"; GS.left = GS.card.t; render(); recStart(); phaseTimer(); }
-function talkEnd(){ if(gTimer){ clearInterval(gTimer); gTimer = null; } recStop(); buzz([80,60,80]); GS.phase = "check"; render(); }
+// ----- ⚡ Chunk Rush: thấy nghĩa tiếng Việt → nói chunk tiếng Anh, 60 giây -----
+const RUSH_SEC = 60, RUSH_ITEM = 7, RUSH_FAST = 3;   // giây cả ván · giây tối đa mỗi chunk (giọng nói) · trả lời trong 3 giây → 🟢
 const RING = 2*Math.PI*36;
-const ringOff = () => (RING*(1-GS.left/GS.card.t)).toFixed(1);
-const ringHtml = () => `<div class="timer"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="#e2e8f0" stroke-width="8"/>
-  <circle id="gRing" cx="42" cy="42" r="36" fill="none" stroke="${GS.left<=5?"#ef4444":"#1e3a8a"}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${ringOff()}" style="transition:stroke-dashoffset 1s linear"/></svg>
-  <div><div class="n" id="gNum">${GS.left}</div><div class="muted">giây · nói to lên!</div></div></div>`;
-function ringUpdate(){
-  const n = $("#gNum"), r = $("#gRing"); if(n) n.textContent = GS.left;
-  if(r){ r.setAttribute("stroke-dashoffset", ringOff()); if(GS.left<=5) r.setAttribute("stroke", "#ef4444"); }
+// Từ giữ chỗ trong chunk (V-ing, sb, sth...) không cần nói ra
+const PH = new Set(["+","v","ing","ed","sb","sth","something","someone","somebody","n","adj","noun","verb","clause"]);
+const rushWords = c => [...new Set(normChunk(c.text).split(" ").filter(w=>w && !PH.has(w)))];
+// Khớp khi nói đủ các từ chính của chunk. Chunk ≤ 4 từ: đủ hết; dài hơn: thiếu tối đa 1 từ (máy nghe nhầm).
+function rushMatch(c, said){
+  const need = rushWords(c); if(!need.length) return false;
+  const have = new Set(normChunk(said).split(" "));
+  const miss = need.filter(w=>!have.has(w)).length;
+  return need.length<=4 ? miss===0 : miss<=1;
 }
-// Ghi âm (tùy chọn) để nghe lại ngay sau lượt
-function recStart(){
-  if(!GS.recOn) return;
-  if(!(navigator.mediaDevices && window.MediaRecorder)){ toast("Trình duyệt này không ghi âm được."); return; }
-  navigator.mediaDevices.getUserMedia({audio:true}).then(st=>{
-    if(GS.phase!=="talk"){ st.getTracks().forEach(t=>t.stop()); return; }
-    const parts = [], r = new MediaRecorder(st); gRec = r;
-    r.ondataavailable = e=>{ if(e.data && e.data.size) parts.push(e.data); };
-    r.onstop = ()=>{ st.getTracks().forEach(t=>t.stop()); gRec = null;
-      if(parts.length && (GS.phase==="check" || GS.phase==="done")){
-        GS.audio = URL.createObjectURL(new Blob(parts, {type:r.mimeType || "audio/webm"}));
-        if(tab==="recall" && recallMode==="game") render(); } };
-    r.start();
-  }).catch(()=>toast("Không bật được micro. Vẫn chơi bình thường, chỉ không ghi âm."));
+// Chunk có nghĩa tiếng Việt. Ưu tiên: chunk cũ đến hạn → Chunk Bank tuần này → 🔴🟡 → còn lại
+function rushPool(){
+  const seen = new Set(), pool = [];
+  const add = arr => arr.forEach(c=>{ if(c.fn && !seen.has(c.id)){ seen.add(c.id); pool.push(c); } });
+  add(shuffle(dueChunks())); add(shuffle(bank())); add(shuffle(S.chunks.filter(c=>c.status!=="G"))); add(shuffle(S.chunks));
+  return pool;
 }
-function recStop(){ if(gRec && gRec.state==="recording") gRec.stop(); }
-// Tự kiểm tra: 3 câu có/không. Đúng 3 → 😎 🟢, đúng 2 → 🙂 🟡, còn lại → 😵 🔴
-const spinChecks = c => ["Nói liên tục, không im lặng quá 3 giây",
-  c.n>1 ? `Dùng được cả ${c.n} chunk, đúng dạng` : `Dùng chunk "${c.chunks[0].text}" đúng dạng`,
-  "Nói được ít nhất 2 câu đầy đủ (không chỉ vài từ)"];
-function spinScore(){
-  if(GS.phase!=="check") return;
-  const n = [...document.querySelectorAll("#tab-recall [data-ck]")].filter(x=>x.checked).length;
-  spinRate(n===3 ? "G" : n===2 ? "Y" : "R", n);
+function rushGo(){
+  const pool = rushPool();
+  if(pool.length < 3){ toast("Cần ít nhất 3 chunk có nghĩa tiếng Việt để chơi."); return; }
+  gameStop();
+  Object.assign(GS, {phase:"play", pool, q:pool.slice(), cur:null, items:[], combo:0, pts:0, end:Date.now()+RUSH_SEC*1000, flash:null, res:null, heard:""});
+  GS.mode = GS.voice && SR ? "voice" : "tap";
+  if(GS.mode==="voice" && !recogStart()) GS.mode = "tap";
+  rushNext();
+  gTimer = setInterval(rushTick, 250);
 }
-// Chấm chunk bằng cơ chế của Chunk Bank. Điểm: 😎 3 điểm mỗi chunk (trừ 1 nếu xem câu bắt đầu), 🙂 1 điểm.
-function spinRate(lv, nOk){
-  if(GS.phase!=="check" || !GS.card) return;
-  const g = gData().spin, c = GS.card, before = spinLvIdx();
-  c.chunks.forEach(ch=>mark(ch, lv, true));
-  const p = lv==="G" ? 3*c.n - (c.hint ? 1 : 0) : lv==="Y" ? 1 : 0;
-  g.n++; g.pts += p;
-  if(lv==="G"){ g.cool++; g.combo++; g.best = Math.max(g.best, g.combo); } else g.combo = 0;
-  gPlayed(); save();
-  const after = spinLvIdx();
-  GS.res = {lv, p, nOk, up: after>before ? after+1 : 0};
-  GS.phase = "done";
-  if(GS.res.up) buzz([100,50,100,50,200]);
+function rushNext(){
+  if(GS.phase!=="play") return;
+  const last = GS.cur ? GS.cur.c : (GS.flash||{}).c;
+  if(!GS.q.length){ GS.q = shuffle(GS.pool); if(GS.q.length>1 && GS.q[0]===last) GS.q.push(GS.q.shift()); }
+  GS.flash = null; GS.heard = "";
+  GS.cur = {c:GS.q.shift(), t0:Date.now(), flip:false, ms:0, said:""};
   render();
 }
-// Xin ChatGPT câu mẫu có chunk của mình (sau lượt chơi)
-const spinPrompt = c => `${LEVEL}
-I'm practising a short speaking task. The situation: ${c.scene.en} (topic: ${c.scene.topic}).
-${c.scene.w} says to me: "${c.scene.q}"${c.twist ? `\nTwist: ${c.twist[2]}` : ""}
-I must answer in ${c.say.replace("câu","sentences")} (about ${c.t} seconds) and use: ${withVi(c.chunks)}
-If my next message is what I said, first give me at most 2 corrections, each with a more natural version.
-Then give 2 short natural B1–B2 model answers that use the chunk(s), with the chunk(s) in bold. No long grammar explanations.`;
-// Luyện thật với ChatGPT: ChatGPT đóng vai, nghe và chấm theo đúng 3 câu tự kiểm tra
-function spinLivePrompt(){
-  const cs = spinChunks(5);
-  return `SÓI VÒNG QUAY · voice speaking game, about 8–10 minutes. You are my English speaking coach.
-${LEVEL}
-${ctxBlock()}
-Chunks for this game: ${withVi(cs) || "(none yet)"}
-Play 5 rounds. Each round:
-1. Tell me in ONE short Vietnamese sentence who you are and where we are, then say ONE natural line or question to me in simple English, like a real person in that situation. Use everyday situations close to my weekly topic. Each round must give me a natural chance to use one of the chunks above, but never tell me which one and never say it yourself.
-2. I answer in about 30 seconds. Do not interrupt or correct me while I am speaking.
-3. Then check me with 3 yes/no points: (a) I kept talking without long pauses, (b) I used one of the chunks correctly, (c) I said at least 2 complete sentences. Give at most 2 corrections, each with a more natural version, and one short model answer (2–3 sentences) with the chunk in bold.
-Then go to the next round. ${NO_REVEAL}`;
+const rushLeft = () => Math.max(0, Math.ceil((GS.end-Date.now())/1000));
+function rushTick(){
+  if(GS.phase!=="play") return;
+  if(Date.now() >= GS.end){ rushEnd(); return; }
+  if(GS.mode==="voice" && GS.cur && Date.now()-GS.cur.t0 > RUSH_ITEM*1000) rushAnswer(false);
+  const n = $("#rNum"), r = $("#rRing"), left = rushLeft();
+  if(n) n.textContent = left;
+  if(r){ r.setAttribute("stroke-dashoffset", (RING*(1-left/RUSH_SEC)).toFixed(1)); if(left<=10) r.setAttribute("stroke","#ef4444"); }
 }
-const spinLiveText = () => [spinLivePrompt(), mistakeLine(), SUMMARY("Vòng quay · ChatGPT")].filter(Boolean).join("\n");
-function spinLiveSum(text){
-  const x = readSummary(text);
-  if(!x){ toast(NO_SUM); return; }
-  logSession(dayLog(TODAY()), "v", "Vòng quay · ChatGPT", x);
-  gPlayed(); save(); render(); sumToast(x);
+const rushMult = k => 1 + Math.floor(k/3);   // đúng liên tiếp 0–2 câu: ×1, 3–5: ×2, 6–8: ×3...
+function rushAnswer(ok){
+  const cur = GS.cur; if(GS.phase!=="play" || !cur) return;
+  const ms = cur.flip ? cur.ms : Date.now()-cur.t0;
+  if(ok){ GS.pts += rushMult(GS.combo); GS.combo++; buzz(40); } else { GS.combo = 0; buzz([120,60,120]); }
+  GS.items.push({c:cur.c, ok, ms});
+  GS.cur = null; GS.flash = {c:cur.c, ok};
+  render();
+  clearTimeout(gFlash); gFlash = setTimeout(rushNext, ok ? 600 : 1600);
 }
-const sceneCard = (c, showOpen) => `<div class="scard"><div class="se">${c.scene.e}</div><div class="sh">${esc(c.scene.h)}</div>
-  <div class="muted" style="text-align:center">${esc(c.scene.d)}</div>
-  <div class="bub"><div><b>👤 ${esc(c.scene.w)} nói với bạn:</b></div>
-    <div class="q">“${esc(c.scene.q)}” <button class="ghost sm" data-ga="say" title="Nghe">🔊</button></div>
-    <div class="muted">${esc(c.scene.qv)}</div></div>
-  ${c.twist ? `<div style="margin-top:8px">${c.twist[0]} Biến tấu: <b>${esc(c.twist[1])}</b></div>` : ""}
-  <div class="need">🧩 Trả lời <b>${c.say}</b>, có dùng: ${c.chunks.map(x=>`<b>${esc(x.text)}</b>${x.fn?` <span class="muted">(${esc(x.fn)})</span>`:""}`).join(" + ")}</div>
-  ${showOpen ? `<div style="margin-top:8px">💡 Bắt đầu bằng: <i>${esc(c.scene.o)}</i> <span class="muted">rồi nói tiếp, chèn chunk vào.</span></div>` : ""}</div>`;
-const modelBox = c => `<div class="scard" style="margin-top:8px;background:#f0fdf4;border-color:#bbf7d0"><b>📝 Câu trả lời mẫu</b> <button class="ghost sm" data-ga="saym" title="Nghe">🔊</button>
-  <div style="margin-top:4px">${esc(c.scene.m)}</div>
-  <div class="muted" style="margin-top:4px">So với câu bạn vừa nói. Câu mẫu có thể không dùng đúng chunk của bạn.</div></div>`;
-const HOWTO = `<details class="tip" style="margin:8px 0 0"><summary><b>❓ Cách chơi (có ví dụ)</b></summary>
-  <ol style="padding-left:20px;margin-top:6px">
-  <li>Bấm <b>🎲 Lượt mới</b>. App hiện <b>1 người nói với bạn 1 câu</b> và <b>1 chunk</b> bạn phải dùng khi trả lời.<br>
-    <i>VD: 👤 Bạn bè: “How much time do you spend on social media?” · 🧩 dùng: suggest doing something</i></li>
-  <li>Đọc thẻ, không giới hạn thời gian. Bấm 🔊 để nghe câu hỏi. Nghĩ 2 việc: <b>trả lời câu hỏi</b> + <b>dùng chunk</b>.</li>
-  <li>Bấm <b>▶ Bắt đầu nói</b>, nói to thành tiếng đến hết giờ.<br>
-    <i>VD: “Probably too much, maybe three hours a day. I'd suggest turning off notifications. It really helped me.”</i></li>
-  <li>Hết giờ: đọc <b>câu trả lời mẫu</b>, rồi tick 3 câu tự kiểm tra. App tự chấm chunk 🟢🟡🔴 và cập nhật lịch ôn.</li></ol>
-  <div style="margin-top:6px"><b>Cấp:</b> cấp 1 có sẵn câu bắt đầu, nói 20 giây · cấp 2 bỏ câu bắt đầu · cấp 3 thêm biến tấu, 30 giây · cấp 4 dùng 2 chunk, 45 giây. Mỗi ${SPIN_UP} lượt 😎 lên 1 cấp.</div>
-  <div style="margin-top:4px"><b>Ai chấm?</b> Hằng ngày bạn tự chấm bằng 3 câu hỏi. Mỗi tuần 1–2 lần dùng <b>🎙 Luyện thật với ChatGPT</b> ở cuối trang để ChatGPT nghe và chấm.</div></details>`;
-function spinLiveCard(){
-  const ses = (dayLog(TODAY()).sessions||[]).find(s=>s.part==="v");
-  return `<div class="card"><h2>🎙 Luyện thật với ChatGPT <span class="muted" style="font-weight:400">1–2 lần/tuần</span></h2>
-    <div class="muted">ChatGPT đóng vai người nói, đưa 5 tình huống dùng chunk của bạn, nghe bạn trả lời rồi chấm theo đúng 3 câu tự kiểm tra và sửa tối đa 2 chỗ.</div>
-    <div class="tip" style="margin:8px 0 0">1. Bấm <b>Copy prompt</b>, mở ChatGPT, bật Voice mode rồi dán prompt.<br>
-    2. Chơi đủ 5 lượt, nói "stop" để ChatGPT viết SESSION SUMMARY.<br>
-    3. Dán SESSION SUMMARY vào ô bên dưới: app tự chấm chunk và lưu lỗi.</div>
-    <div class="row"><button class="sm" data-ga="vcopy">📋 Copy prompt</button>${chatLink}</div>
-    <textarea id="vSum" placeholder="Dán khung SESSION SUMMARY ChatGPT gửi cuối buổi" style="min-height:56px;margin-top:8px"></textarea>
-    <div class="row"><button class="sm" data-ga="vsum">Đọc kết quả</button><button class="ghost sm" data-ga="vpaste">📋 Dán</button></div>
-    ${ses ? `<div class="muted" style="margin-top:6px">✅ ${esc(ses.type)}: 🟢 ${ses.ok.length} · 🟡 ${ses.need.length} · lỗi ${ses.err}${ses.sc && ses.sc.flu!==undefined ? ` · điểm ${scoreLine(ses.sc)}` : ""}</div>` : ""}</div>`;
+// Hết giờ: chấm mỗi chunk theo lần gặp đầu tiên. Chunk đã chấm hôm nay (ở buổi học) giữ nguyên kết quả đó.
+function rushEnd(){
+  if(gTimer){ clearInterval(gTimer); gTimer = null; }
+  clearTimeout(gFlash); recogStop();
+  const g = gData().rush, t = TODAY(), first = new Map(), marked = [], kept = [];
+  GS.items.forEach(x=>{ if(!first.has(x.c.id)) first.set(x.c.id, x); });
+  first.forEach(x=>{
+    if(x.c.lastMark===t){ kept.push(x.c); return; }
+    const lv = x.ok ? (x.ms <= RUSH_FAST*1000 ? "G" : "Y") : "R";
+    mark(x.c, lv, true); marked.push([x.c, lv]);
+  });
+  const rec = GS.pts > g.best;
+  g.n++; g.pts += GS.pts; if(rec) g.best = GS.pts;
+  gPlayed(); save();
+  GS.res = {pts:GS.pts, ok:GS.items.filter(x=>x.ok).length, total:GS.items.length, rec, marked, kept, items:GS.items};
+  GS.phase = "done"; GS.cur = null; GS.flash = null;
+  buzz(rec ? [100,50,100,50,200] : 200);
+  render();
 }
-function spinHtml(){
-  const g = gData().spin, li = spinLvIdx(), lv = SPIN_LV[li], c = GS.card, ph = GS.phase;
-  const recBox = `<label class="muted" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="gRecOn" ${GS.recOn?"checked":""} style="width:18px;height:18px"> 🎙 Ghi âm để nghe lại (trình duyệt sẽ hỏi quyền micro)</label>`;
-  let h = gameSeg() + `<div class="card"><h2>🎰 Vòng quay · Cấp ${li+1}</h2>
-    <div class="stats"><div><b>🔥 ${gStreak()}</b>ngày liền</div><div><b>${lv.t}s</b>${lv.n>1?"2 chunk":"1 chunk"}${lv.frame?" · có gợi ý":""}</div><div><b>${g.pts}</b>điểm</div></div>
-    <div class="muted" style="margin-top:6px">Chuỗi 😎 liên tiếp: <b>${g.combo}</b> (kỷ lục ${g.best}) · ${li<SPIN_LV.length-1 ? `còn ${(li+1)*SPIN_UP-g.cool} lượt 😎 nữa lên cấp ${li+2}` : "cấp cao nhất"}</div>`;
-  if(!S.chunks.length) return h + `<div class="empty">Chưa có chunk nào. Thêm chunk ở tab Hôm nay rồi quay lại chơi.</div></div>`;
-  if(ph==="idle") h += HOWTO + recBox + `<button class="big" data-ga="spin">🎲 Lượt mới</button>`;
-  if(ph==="read") h += `<div class="muted" style="margin:8px 0 6px">Đọc thẻ, nghĩ câu trả lời. Sẵn sàng thì bấm bắt đầu.</div>` + sceneCard(c, c.frame || c.hint)
-    + `<div class="row">${c.frame || c.hint ? "" : `<button class="ghost" data-ga="hint" style="flex:1">💡 Xem câu bắt đầu (−1 điểm)</button>`}</div>
-    <button class="big" data-ga="talk">▶ Bắt đầu nói · ${c.t} giây</button>`;
-  if(ph==="talk") h += ringHtml() + sceneCard(c, c.frame || c.hint) + `<div class="row">
-    ${c.frame || c.hint ? "" : `<button class="ghost" data-ga="hint" style="flex:1">💡 Xem câu bắt đầu (−1 điểm)</button>`}
-    <button class="ghost" data-ga="end" style="flex:1">⏹ Xong sớm</button></div>`;
-  const audio = GS.audio ? `<audio controls src="${GS.audio}" style="width:100%;margin-top:8px"></audio>` : "";
-  if(ph==="check") h += sceneCard(c, true) + audio + modelBox(c) + `<h3>✅ Tự kiểm tra: tick những câu đúng với bạn</h3>
-    ${spinChecks(c).map((t,i)=>`<label class="step" style="align-items:center"><input type="checkbox" data-ck="${i}"><div class="txt">${esc(t)}</div></label>`).join("")}
-    <div class="muted">Đúng 3 câu → 😎 chunk 🟢 · đúng 2 → 🙂 🟡 · ít hơn → 😵 🔴</div>
-    <button class="big" data-ga="score">Chấm</button>`;
-  if(ph==="done"){ const R = GS.res;
-    h += `<div class="tip" style="text-align:center;font-size:15px;margin:8px 0">${FACE[R.lv]} Đúng ${R.nOk}/3 · <b>+${R.p} điểm</b>${R.up?` · 🎉 Lên cấp ${R.up}: ${SPIN_LV[R.up-1].t} giây${SPIN_LV[R.up-1].n>1?", 2 chunk":""}!`:""}
-      <div class="muted">Đã chấm ${ICON[R.lv]} ${c.chunks.map(x=>esc(x.text)).join(", ")}.</div></div>`
-      + sceneCard(c, true) + audio + modelBox(c)
-      + `<div class="row"><button class="ghost sm" data-ga="ask">📋 Xin câu mẫu có chunk của tôi</button>${chatLink}</div>
-      ${recBox}<button class="big" data-ga="spin">🎲 Lượt tiếp</button>`; }
-  h += `</div>`;
-  return ph==="talk" ? h : h + spinLiveCard();
+// Nhận giọng nói của trình duyệt (Safari iOS, Chrome). Không dùng được → chế độ tự chấm.
+function recogStart(){
+  if(!SR) return false;
+  try{
+    const r = new SR(); r.lang = "en-US"; r.continuous = true; r.interimResults = true; r.maxAlternatives = 3;
+    r.onresult = e=>{
+      if(GS.phase!=="play" || !GS.cur) return;
+      let s = "";
+      for(let i=e.resultIndex;i<e.results.length;i++) for(let k=0;k<e.results[i].length;k++) s += " "+e.results[i][k].transcript;
+      GS.cur.said += " "+s; GS.heard = e.results[e.results.length-1][0].transcript;
+      const h = $("#rHeard"); if(h) h.textContent = "🎙 "+GS.heard;
+      if(rushMatch(GS.cur.c, GS.cur.said)) rushAnswer(true);
+    };
+    r.onerror = e=>{
+      if(!["not-allowed","service-not-allowed","audio-capture"].includes(e.error)) return;
+      gRecog = null; GS.mode = "tap";
+      toast("Không dùng được nhận giọng nói. Chuyển sang tự chấm: nói to, rồi bấm Lật.", 4000);
+      if(tab==="recall" && GS.phase==="play") render();
+    };
+    r.onend = ()=>{ if(gRecog===r && GS.phase==="play"){ try{ r.start(); }catch(e){} } };   // Safari tự dừng khi im lặng
+    gRecog = r; r.start(); return true;
+  }catch(e){ gRecog = null; return false; }
+}
+function recogStop(){ const r = gRecog; gRecog = null; if(r){ try{ r.abort(); }catch(e){} } }
+const RUSH_HOWTO = `<details class="tip" style="margin:8px 0 0"><summary><b>❓ Cách chơi</b></summary><ul style="padding-left:18px;margin-top:6px">
+  <li>App hiện <b>nghĩa tiếng Việt</b> của 1 chunk. Bạn <b>nói to chunk tiếng Anh</b>, càng nhanh càng tốt. Có ${RUSH_SEC} giây.</li>
+  <li><b>🎙 Giọng nói:</b> app tự nghe, nói đúng là qua câu mới. Quá ${RUSH_ITEM} giây tính là bí. App nghe nhầm thì bấm <b>✓ Tôi đã nói đúng</b>.</li>
+  <li><b>Tự chấm</b> (khi tắt giọng nói hoặc máy không hỗ trợ): nói to, bấm Lật, rồi bấm ✓ hoặc ✗.</li>
+  <li>Đúng liên tiếp 3 câu: điểm ×2, 6 câu: ×3.</li>
+  <li>Hết giờ, app chấm vào lịch ôn: trả lời trong ${RUSH_FAST} giây → 🟢, chậm hơn → 🟡, bí → 🔴. Chunk đã chấm hôm nay ở buổi học thì giữ nguyên.</li></ul></details>`;
+function rushHtml(){
+  const g = gData().rush, ph = GS.phase;
+  let h = gameSeg() + `<div class="card"><h2>⚡ Chunk Rush · ${RUSH_SEC} giây</h2>`;
+  if(ph==="play"){
+    const left = rushLeft(), cur = GS.cur, f = GS.flash;
+    h += `<div class="timer"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="#e2e8f0" stroke-width="8"/>
+      <circle id="rRing" cx="42" cy="42" r="36" fill="none" stroke="${left<=10?"#ef4444":"#1e3a8a"}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${RING.toFixed(1)}" stroke-dashoffset="${(RING*(1-left/RUSH_SEC)).toFixed(1)}" style="transition:stroke-dashoffset .25s linear"/></svg>
+      <div><div class="n" id="rNum">${left}</div><div class="muted">giây · <b>${GS.pts}</b> điểm${GS.combo>=3?` · <span class="combo">🔥 ×${rushMult(GS.combo)}</span>`:""}</div></div></div>`;
+    if(f) h += `<div class="qcard ${f.ok?"ok":"no"}"><div class="en">${f.ok?"✅":"❌"} ${esc(f.c.text)}</div><div class="muted">${esc(f.c.fn)}</div></div>`;
+    else if(cur){
+      h += `<div class="qcard"><div class="muted">Nói chunk có nghĩa:</div><div class="vi">${esc(cur.c.fn)}</div>
+        ${cur.flip ? `<div class="en">${esc(cur.c.text)}</div>` : ""}
+        ${GS.mode==="voice" ? `<div class="heard" id="rHeard">🎙 ${esc(GS.heard) || "Đang nghe…"}</div>` : ""}</div>`;
+      if(GS.mode==="voice") h += `<div class="row"><button class="ghost" data-ga="rno" style="flex:1">⏭ Bí, bỏ qua</button><button class="ghost" data-ga="rok" style="flex:1">✓ Tôi đã nói đúng</button></div>`;
+      else if(!cur.flip) h += `<button class="big" data-ga="rflip">👀 Lật (sau khi nói to)</button>`;
+      else h += `<div class="row"><button data-ga="rno" style="flex:1;background:#dc2626">✗ Sai / bí</button><button data-ga="rok" style="flex:1;background:#16a34a">✓ Đúng</button></div>`;
+    }
+    return h + `</div>`;
+  }
+  h += gStats(g, "điểm");
+  if(ph==="done"){ const R = GS.res, lvOf = new Map(R.marked.map(([c,lv])=>[c.id,lv]));
+    h += `<div class="qcard ${R.rec?"ok":""}"><div class="vi">${R.pts} điểm</div>
+      <div class="muted">Đúng ${R.ok}/${R.total} chunk${R.rec?" · 🏆 Kỷ lục mới!":` · kỷ lục ${g.best}`}</div></div>
+      <ul class="list res" style="margin-top:8px">${R.items.map(x=>`<li>${x.ok?"✅":"❌"} <b>${esc(x.c.text)}</b> <span class="muted">${esc(x.c.fn)}${x.ok?` · ${(x.ms/1000).toFixed(1)}s`:""}${lvOf.has(x.c.id)?` · ${ICON[lvOf.get(x.c.id)]}`:""}</span></li>`).join("")}</ul>
+      ${R.kept.length ? `<div class="muted">Giữ nguyên kết quả đã chấm hôm nay: ${R.kept.map(c=>esc(c.text)).join(", ")}.</div>` : ""}`; }
+  if(rushPool().length < 3) return h + `<div class="empty">Cần ít nhất 3 chunk có nghĩa tiếng Việt. Thêm chunk ở tab Hôm nay.</div></div>`;
+  h += RUSH_HOWTO + (SR ? `<label class="muted" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="rVoice" ${GS.voice?"checked":""} style="width:18px;height:18px"> 🎙 Nhận giọng nói (trình duyệt sẽ hỏi quyền micro)</label>`
+      : `<div class="muted" style="margin-top:8px">Trình duyệt này không nhận giọng nói: chơi ở chế độ tự chấm.</div>`)
+    + `<button class="big" data-ga="rgo">▶ ${ph==="done"?"Chơi lại":"Bắt đầu"} · ${RUSH_SEC} giây</button></div>`;
+  return h;
 }
 
-// ----- 🎯 Bingo chunk -----
-const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-const bingoLines = b => LINES.filter(l=>l.every(i=>b.hit[i])).length;
-// Bảng 3×3: Chunk Bank tuần này → chunk cũ đến hạn → 🔴🟡 → còn lại. Ô giữa FREE, thiếu chunk thì thêm ô FREE.
-function bingoNew(){
-  const seen = new Set(), pick = [];
-  const add = arr => arr.forEach(c=>{ if(pick.length<8 && !seen.has(c.id)){ seen.add(c.id); pick.push(c.id); } });
-  add(bank()); add(shuffle(recycle(8))); add(shuffle(S.chunks.filter(c=>c.status!=="G"))); add(shuffle(S.chunks));
-  const ids = shuffle(pick.concat(Array(8-pick.length).fill(null)));
-  ids.splice(4, 0, null);
-  const b = {date:TODAY(), ids, hit:ids.map(x=>x===null), ok:null};
-  gData().bingo = b; save();
-  return b;
-}
-function bingoGet(){
-  let b = gData().bingo;
-  if(!b || b.date!==TODAY()) b = bingoNew();
-  b.ids.forEach((id,i)=>{ if(id && !S.chunks.some(c=>c.id===id)){ b.ids[i] = null; b.hit[i] = true; } });
-  return b;
-}
-function bingoTap(i){
-  const b = bingoGet(); if(!b.ids[i]) return;
-  const before = bingoLines(b);
-  b.hit[i] = !b.hit[i]; gPlayed(); save();
-  const after = bingoLines(b);
-  if(b.hit.every(Boolean)){ toast("🏆 FULL HOUSE! Nói \"full house\" với ChatGPT để nhận debrief.", 3000); buzz([100,50,100,50,200]); }
-  else if(after > before){ toast(`🎉 BINGO! ${after} hàng`, 2500); buzz([100,50,100]); }
+// ----- 🔍 Săn lỗi: câu này đúng hay có lỗi? Ưu tiên lỗi của chính bạn -----
+const HUNT_N = 8, HUNT_MINE = 5;
+// Lỗi hay gặp của người Việt (B1–B2), dùng khi bạn chưa có đủ lỗi riêng
+const COMMON_ERR = [
+  ["I am agree with you.","I agree with you."],
+  ["We discussed about the plan.","We discussed the plan."],
+  ["She is very like coffee.","She really likes coffee."],
+  ["I have been to Da Nang last year.","I went to Da Nang last year."],
+  ["He suggested me to call the manager.","He suggested that I call the manager."],
+  ["Can you explain me this problem?","Can you explain this problem to me?"],
+  ["I look forward to hear from you.","I look forward to hearing from you."],
+  ["It depends of the weather.","It depends on the weather."],
+  ["I'm interesting in this project.","I'm interested in this project."],
+  ["There have many people in the office.","There are many people in the office."],
+  ["I'll call you when I will arrive.","I'll call you when I arrive."],
+  ["She works here since 2020.","She has worked here since 2020."],
+  ["Let me check and reply you later.","Let me check and get back to you later."],
+  ["I don't know what does he want.","I don't know what he wants."],
+  ["My English is not enough good.","My English isn't good enough."],
+  ["Although it rained, but we went out.","Although it rained, we went out."],
+  ["I'm used to work late.","I'm used to working late."],
+  ["He made me to wait for an hour.","He made me wait for an hour."]
+];
+const splitErr = t => {
+  const q = s => s.trim().replace(/^["“'‘]+|["”'’]+$/g,"").trim(), p = String(t||"").split(/\s*(?:→|->|=>)\s*/);
+  return p.length>=2 && q(p[0]) && q(p[1]) ? [q(p[0]), q(p.slice(1).join(" → "))] : null;
+};
+const huntNorm = s => String(s||"").toLowerCase().replace(/[“”"'‘’]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+const huntCur = () => GS.h && GS.h.items[GS.h.i];
+// 1 ván 8 câu: tối đa 5 lỗi của bạn (chưa sửa, mắc nhiều lần trước; 1 lỗi đã sửa để ôn), còn lại lấy từ COMMON_ERR.
+// Mỗi câu hiện bản sai hoặc bản đúng; ít nhất 3 câu sai và 2 câu đúng.
+function huntGo(){
+  const mine = (S.mistakes||[]).filter(m=>m.kind!=="pron").map(m=>({m, p:splitErr(m.text)})).filter(x=>x.p && mKey(x.p[0])!==mKey(x.p[1]));
+  const open = shuffle(mine.filter(x=>!x.m.fixed)).sort((a,b)=>(b.m.seen||1)-(a.m.seen||1));
+  const pick = open.slice(0, HUNT_MINE-1).concat(shuffle(mine.filter(x=>x.m.fixed)).slice(0,1));
+  open.slice(HUNT_MINE-1).forEach(x=>{ if(pick.length<HUNT_MINE) pick.push(x); });
+  const items = pick.map(x=>({w:x.p[0], r:x.p[1], no:x.m.no}));
+  const used = new Set(items.map(x=>mKey(x.w)));
+  shuffle(COMMON_ERR).forEach(([w,r])=>{ if(items.length<HUNT_N && !used.has(mKey(w))){ used.add(mKey(w)); items.push({w, r, no:null}); } });
+  const its = shuffle(items);
+  its.forEach(x=>{ x.bad = Math.random() < 0.6; });
+  const fix = (want, n) => { while(its.filter(x=>x.bad===want).length < n){ const c = shuffle(its.filter(x=>x.bad!==want))[0]; if(!c) break; c.bad = want; } };
+  fix(true, Math.min(3, its.length)); fix(false, Math.min(2, its.length-3));
+  GS.h = {items:its, i:0, step:"q", pts:0, streak:0, best:0, res:null};
   render();
 }
-function bingoPrompt(b){
-  const cs = b.ids.map(id=>S.chunks.find(c=>c.id===id)).filter(Boolean);
-  return `SÓI BINGO · voice conversation game, about 8–10 minutes. You are my friendly English conversation partner.
-${LEVEL}
-${ctxBlock()}
-My bingo board has these chunks: ${withVi(cs)}.
-Rules:
-- Talk with me naturally about the weekly topic and today's situation. Ask short, open questions, then follow-up questions based on my answers.
-- Create natural chances for me to use the chunks on my board, one after another. NEVER say any of these chunks yourself and never tell me which one to use.
-- When I use a chunk by myself, just react naturally and continue. Do NOT correct me during the game.
-- If I seem stuck, change the situation (a new person, a new problem or a new purpose) instead of giving hints.
-- The game ends when I say "bingo", "full house" or "stop". Then debrief briefly: which board chunks I used by myself, which ones I used with effort, and at most 3 corrections, each with a more natural version.`;
+function huntJudge(saysBad){
+  const it = huntCur(); if(!it || GS.h.step!=="q") return;
+  if(saysBad && it.bad){ it.okJ = true; GS.h.step = "fix"; render(); return; }
+  it.okJ = saysBad===it.bad; huntDone(it);
 }
-const bingoText = () => [bingoPrompt(bingoGet()), mistakeLine(), SUMMARY("Sói Speak · Bingo")].filter(Boolean).join("\n");
-// Dán SESSION SUMMARY: chấm chunk như buổi Speak, tự gạch ô ChatGPT ghi nhận, đánh dấu ô gạch mà ChatGPT không ghi nhận
-function bingoSum(text){
-  const b = bingoGet(), x = readSummary(text);
-  if(!x){ toast(NO_SUM); return; }
-  logSession(dayLog(TODAY()), "b", "Sói Speak · Bingo", x);
-  b.ok = [...x.ok].map(c=>c.id);
-  b.ids.forEach((id,i)=>{ if(id && b.ok.includes(id)) b.hit[i] = true; });
-  gPlayed(); save(); render(); sumToast(x);
+function huntReveal(fix){
+  const it = huntCur(); if(!it || GS.h.step!=="fix") return;
+  it.fix = String(fix||"").trim(); it.okFix = !!it.fix && huntNorm(it.fix)===huntNorm(it.r);
+  huntDone(it);
 }
-function bingoHtml(){
-  let h = gameSeg();
-  if(S.chunks.length < 4) return h + `<div class="card"><div class="empty">Cần ít nhất 4 chunk để tạo bảng Bingo. Thêm chunk ở tab Hôm nay.</div></div>`;
-  const b = bingoGet(), n = bingoLines(b), full = b.hit.every(Boolean);
-  const ses = (dayLog(TODAY()).sessions||[]).find(s=>s.part==="b");
-  h += `<div class="card"><h2>🎯 Bingo chunk ${n ? `<span class="tag c">${full ? "FULL HOUSE 🏆" : "BINGO × "+n}</span>` : ""}</h2>
-    <div class="tip">1. Bấm <b>Copy prompt Bingo</b>, mở ChatGPT, bật Voice mode rồi dán prompt.<br>
-    2. Nói chuyện tự nhiên. Tự dùng được chunk nào thì chạm ô đó để gạch. Đủ 1 hàng ngang, dọc hoặc chéo là BINGO.<br>
-    3. Nói "stop" (hoặc "bingo") để nhận debrief, rồi dán SESSION SUMMARY vào ô bên dưới: app tự chấm chunk.</div>
-    <div class="bingo">${b.ids.map((id,i)=>{ const c = id && S.chunks.find(x=>x.id===id);
-      if(!c) return `<div class="bc free">⭐<small>FREE</small></div>`;
-      const warn = b.ok && b.hit[i] && !b.ok.includes(id);
-      return `<button class="bc ${b.hit[i]?"hit":""} ${warn?"warn":""}" data-bc="${i}">${b.hit[i]?"✅ ":""}${esc(c.text)}${c.fn?`<small>${esc(c.fn)}</small>`:""}</button>`; }).join("")}</div>
-    ${b.ok && b.ids.some((id,i)=>id && b.hit[i] && !b.ok.includes(id)) ? `<div class="muted" style="margin-top:6px">Viền vàng nét đứt: bạn đã gạch nhưng ChatGPT không ghi nhận là bạn tự dùng được.</div>` : ""}
-    <div class="row"><button class="sm" data-ga="bcopy">📋 Copy prompt Bingo</button>${chatLink}<button class="ghost sm" data-ga="bnew">🔄 Bảng mới</button></div></div>
-    <div class="card"><h2>📥 Kết quả Bingo (SESSION SUMMARY)</h2>
-    <textarea id="bSum" placeholder="Dán khung SESSION SUMMARY ChatGPT gửi cuối buổi" style="min-height:64px"></textarea>
-    <div class="row"><button class="sm" data-ga="bsum">Đọc kết quả</button><button class="ghost sm" data-ga="bpaste">📋 Dán</button></div>
-    ${ses ? `<div class="muted" style="margin-top:6px">✅ ${esc(ses.type)}: 🟢 ${ses.ok.length} · 🟡 ${ses.need.length} · lỗi ${ses.err}${ses.sc && ses.sc.flu!==undefined ? ` · điểm ${scoreLine(ses.sc)}` : ""}</div>` : ""}
-    <div class="muted" style="margin-top:6px">Mỗi ngày 1 bảng mới. Buổi Bingo có dán kết quả được tính là 1 buổi Speak ở tab Tiến độ.</div></div>`;
+function huntDone(it){
+  const H = GS.h;
+  H.pts += (it.okJ?1:0) + (it.okFix?1:0);
+  if(it.okJ){ H.streak++; H.best = Math.max(H.best, H.streak); buzz(40); } else { H.streak = 0; buzz([120,60,120]); }
+  H.step = "rev"; render();
+}
+function huntNext(){
+  const H = GS.h; if(!H || H.step!=="rev") return;
+  if(H.i < H.items.length-1){ H.i++; H.step = "q"; render(); return; }
+  const g = gData().hunt, max = H.items.length + H.items.filter(x=>x.bad).length, rec = H.pts > g.best;
+  g.n++; g.pts += H.pts; if(rec) g.best = H.pts;
+  gPlayed(); save();
+  H.res = {max, rec}; H.step = "done"; render();
+}
+const HUNT_HOWTO = `<details class="tip" style="margin:8px 0 0"><summary><b>❓ Cách chơi</b></summary><ul style="padding-left:18px;margin-top:6px">
+  <li>Mỗi ván ${HUNT_N} câu. Mỗi câu có thể <b>đúng</b> hoặc <b>chứa 1 lỗi</b>. Ưu tiên các lỗi bạn từng mắc (đã lưu ở tab Tiến độ), còn lại là lỗi người Việt hay gặp.</li>
+  <li>Bấm <b>✓ Câu đúng</b> hoặc <b>✗ Có lỗi</b>. Chọn ✗ đúng thì gõ câu sửa (hoặc nói to), rồi xem đáp án.</li>
+  <li>Nhận ra đúng: +1 điểm. Gõ câu sửa khớp đáp án: +1 điểm nữa.</li>
+  <li>Trò này không tự chuyển lỗi sang "đã sửa": nhận ra lỗi khi đọc dễ hơn tránh được lỗi khi nói.</li></ul></details>`;
+function huntHtml(){
+  const g = gData().hunt, H = GS.h, it = huntCur();
+  let h = gameSeg() + `<div class="card"><h2>🔍 Săn lỗi${H && H.step!=="done" ? ` · Câu ${H.i+1}/${H.items.length}` : ""}</h2>`;
+  if(H && H.step!=="done"){
+    const shown = it.bad ? it.w : it.r;
+    h += `<div class="muted">Điểm <b>${H.pts}</b> · đúng liên tiếp <b>${H.streak}</b>${it.no ? ` · 🎯 lỗi của bạn` : ""}</div>`;
+    if(H.step==="q") return h + `<div class="qcard"><div class="muted">Câu này đúng hay có lỗi?</div><div class="en">${esc(shown)}</div></div>
+      <div class="row"><button data-ga="hyes" style="flex:1;background:#16a34a">✓ Câu đúng</button><button data-ga="hbad" style="flex:1;background:#dc2626">✗ Có lỗi</button></div></div>`;
+    if(H.step==="fix") return h + `<div class="qcard"><div class="muted">Đúng, câu này có lỗi. Sửa thế nào?</div><div class="en">${esc(shown)}</div></div>
+      <input type="text" id="hFix" placeholder="Gõ câu sửa (hoặc nói to rồi bấm Xem đáp án)" style="margin-top:8px">
+      <button class="big" data-ga="hshow">Xem đáp án</button></div>`;
+    h += `<div class="qcard ${it.okJ?"ok":"no"}"><div class="vi">${it.okJ?"✅ Chính xác":"❌ Chưa đúng"}</div>
+      ${it.bad ? `<div style="margin-top:6px">Câu có lỗi: <s>${esc(it.w)}</s></div>` : `<div style="margin-top:6px">Câu này đúng.</div>`}
+      <div class="en">✅ ${esc(it.r)} <button class="ghost sm" data-ga="hsay" title="Nghe">🔊</button></div>
+      ${it.fix ? `<div class="muted" style="margin-top:4px">Bạn sửa: ${esc(it.fix)} ${it.okFix?"✓ +1":"(so lại với đáp án)"}</div>` : ""}
+      ${it.no ? `<div class="muted" style="margin-top:4px">🎯 Lỗi #${it.no} của bạn. Nói to câu đúng 1 lần.</div>` : ""}</div>
+      <button class="big" data-ga="hnext">${H.i < H.items.length-1 ? "Câu tiếp →" : "Xem kết quả"}</button></div>`;
+    return h;
+  }
+  h += gStats(g, "điểm");
+  if(H && H.step==="done"){ const miss = H.items.filter(x=>!x.okJ);
+    h += `<div class="qcard ${H.res.rec?"ok":""}"><div class="vi">${H.pts}/${H.res.max} điểm</div>
+      <div class="muted">Đúng liên tiếp dài nhất: ${H.best}${H.res.rec?" · 🏆 Kỷ lục mới!":` · kỷ lục ${g.best}`}</div></div>
+      ${miss.length ? `<h3>Cần chú ý</h3><ul class="list res">${miss.map(x=>`<li><s>${esc(x.w)}</s> → <b>${esc(x.r)}</b>${x.no?` <span class="muted">#${x.no}</span>`:""}</li>`).join("")}</ul>` : `<div class="tip" style="margin-top:8px">🎉 Không sai câu nào.</div>`}`; }
+  const nMine = (S.mistakes||[]).filter(m=>m.kind!=="pron" && splitErr(m.text)).length;
+  h += `<div class="muted" style="margin-top:8px">Lỗi của bạn dùng được: <b>${nMine}</b> (dạng "câu sai → câu đúng").</div>`
+    + HUNT_HOWTO + `<button class="big" data-ga="hgo">▶ ${H?"Ván mới":"Bắt đầu"} · ${HUNT_N} câu</button></div>`;
   return h;
 }
 </script>
@@ -1383,11 +1270,14 @@ function rMore(){
     <div class="card"><h2>ℹ️ Cách học (Weekly Cycle)</h2><ul class="list">
       <li><b>1 chủ đề / tuần</b>, mỗi ngày một bối cảnh khác của chủ đề đó.</li>
       <li><b>Chunk Bank 5–7 chunk</b>: Day 1 chọn 5, Day 2 thêm tối đa 2, từ Day 3 khóa. Ưu tiên chunk chức năng (F).</li>
+      <li><b>30 phút/ngày: trưa 15' + tối 15'.</b> Bấm ⏱ khi bắt đầu buổi. Hết giờ thì dừng, kể cả khi chưa xong.</li>
       <li>D1 Reading → D2 Listening + shadowing → D3 Retell 4/3/2 → D4 Situation → D5 Speak → D6 Mixed input → D7 Fluency challenge.</li>
-      <li>Buổi tối: nói ngắn để dùng lại chunk tuần (Situation hoặc phản xạ 3 giây).</li>
+      <li>Buổi tối xen kẽ: Situation (D1, D3, D5) và phản xạ 3 giây (D2, D4, D6). Luôn dùng Voice mode, không gõ.</li>
+      <li>Mỗi buổi chỉ ôn chunk 1 lần, 2 phút đầu trong app.</li>
+      <li>🎮 Chơi (tùy chọn, ngoài 30 phút): ⚡ Chunk Rush 60 giây để nhớ chunk nhanh, 🔍 Săn lỗi để luyện lỗi của chính bạn.</li>
       <li>Nhớ trước, xem sau. 🟢 chỉ khi tự bật ra; 2 buổi khác nhau → Green. Lịch ôn 1 → 3 → 7 → 14 → 30 ngày, quên thì về lại 1 ngày.</li>
       <li>Situation / Speak dùng Pimsleur Mode. Cuối buổi dán SESSION SUMMARY vào app để tự chấm chunk và lưu lỗi.</li>
-      <li>Feedback: Situation nhận xét ngay sau từng câu, kèm 1 câu mẫu B1–B2. Speak không sửa giữa chừng, debrief cuối buổi tối đa 3 sửa. Các buổi khác nhận xét cuối buổi, tối đa 2 sửa. Ưu tiên trôi chảy hơn ngữ pháp.</li>
+      <li>Feedback: Situation nhận xét ngay sau từng câu, 1 dòng: "✓" hoặc 1 câu tự nhiên hơn. Chấm điểm nói chỉ ở Speak (D5) và Fluency (D7). Speak không sửa giữa chừng, debrief cuối buổi tối đa 2 sửa. Các buổi khác nhận xét cuối buổi, tối đa 2 sửa. Ưu tiên trôi chảy hơn ngữ pháp.</li>
       <li>Chunk 🔴🟡 cũ và chunk 🟢 đến hạn tự được gửi kèm từ khóa.</li></ul></div>`;
   $("#tab-more").innerHTML = h;
   const goWk = w => { viewWk = w === cur ? null : w; render(); window.scrollTo(0,0); };
