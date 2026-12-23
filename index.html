@@ -617,26 +617,42 @@ function rToday(){
 }
 // ⏱ Đếm ngược 15 phút cho mỗi buổi. Hết giờ thì dừng, xin SESSION SUMMARY.
 const SESSION_MIN = 15;
-let sTimer = {part:null, end:0, h:null};
+// Giờ kết thúc được lưu vào localStorage: chuyển sang app ChatGPT, Safari đóng băng hoặc tải lại trang vẫn không mất.
+// Giờ còn lại luôn tính từ đồng hồ thật (end - Date.now()), không dựa vào số lần setInterval chạy.
+const TIMER_KEY = "english30-timer";
+let sTimer = {part:null, end:0, h:null, told:false};
+const timerSave = () => { try{ sTimer.part ? localStorage.setItem(TIMER_KEY, JSON.stringify({part:sTimer.part, end:sTimer.end, day:TODAY(), told:sTimer.told})) : localStorage.removeItem(TIMER_KEY); }catch(e){} };
+function timerClear(){ clearInterval(sTimer.h); sTimer = {part:null, end:0, h:null, told:false}; timerSave(); }
+// Khôi phục sau khi trang tải lại. Bộ đếm của ngày cũ bị bỏ.
+function timerRestore(){
+  if(sTimer.part) return;
+  try{
+    const o = JSON.parse(localStorage.getItem(TIMER_KEY)||"null");
+    if(o && o.part && o.day===TODAY() && o.end > 0){ sTimer = {part:o.part, end:o.end, h:setInterval(timerTick, 1000), told:!!o.told}; }
+    else if(o) localStorage.removeItem(TIMER_KEY);
+  }catch(e){}
+}
 function timerLabel(part){
   if(sTimer.part!==part) return `⏱ ${SESSION_MIN}'`;
-  const s = Math.max(0, Math.round((sTimer.end - Date.now())/1000));
-  return `⏹ ${Math.floor(s/60)}:${pad(s%60)}`;
+  const d = Math.round((sTimer.end - Date.now())/1000), s = Math.abs(d);
+  return d > 0 ? `⏹ ${Math.floor(s/60)}:${pad(s%60)}` : `⏰ quá ${Math.floor(s/60)}:${pad(s%60)}`;
 }
 function timerTick(){
-  document.querySelectorAll("[data-timer]").forEach(b=>b.textContent = timerLabel(b.dataset.timer));
-  if(sTimer.part && Date.now() >= sTimer.end){
-    clearInterval(sTimer.h); sTimer = {part:null, end:0, h:null}; buzz([300,150,300]);
-    toast("⏱ Hết 15 phút. Dừng lại, nhắn ChatGPT \"Please write the SESSION SUMMARY\" rồi dán kết quả.", 6000);
-    timerTick();
+  document.querySelectorAll("[data-timer]").forEach(b=>{ b.textContent = timerLabel(b.dataset.timer); b.style.background = sTimer.part===b.dataset.timer && Date.now()>=sTimer.end ? "#fee2e2" : ""; });
+  // Hết giờ: giữ bộ đếm hiện số phút quá giờ cho đến khi bạn bấm dừng. Nhắc 1 lần, khi đang xem app.
+  if(sTimer.part && Date.now() >= sTimer.end && !sTimer.told && !document.hidden){
+    sTimer.told = true; timerSave(); buzz([300,150,300]);
+    toast("⏰ Hết 15 phút. Dừng lại, nhắn ChatGPT \"Please write the SESSION SUMMARY\" rồi dán kết quả.", 7000);
   }
 }
 function timerToggle(part){
   const on = sTimer.part===part;
-  clearInterval(sTimer.h); sTimer = {part:null, end:0, h:null};
-  if(!on){ sTimer = {part, end:Date.now()+SESSION_MIN*60000, h:setInterval(timerTick, 1000)}; toast(`Bắt đầu ${SESSION_MIN} phút.`); }
+  timerClear();
+  if(!on){ sTimer = {part, end:Date.now()+SESSION_MIN*60000, h:setInterval(timerTick, 1000), told:false}; timerSave(); toast(`Bắt đầu ${SESSION_MIN} phút. Có thể chuyển sang app ChatGPT, bộ đếm vẫn chạy theo giờ thật.`, 3500); }
   timerTick();
 }
+// Quay lại app từ ChatGPT: cập nhật ngay
+["visibilitychange","pageshow","focus"].forEach(ev=>(ev==="focus" ? window : ev==="pageshow" ? window : document).addEventListener(ev, ()=>{ if(ev==="visibilitychange" && document.hidden) return; timerRestore(); timerTick(); }));
 function block(title, b, part, log){
   const ch = `<a class="btn ghost sm" href="https://chatgpt.com/" target="_blank" rel="noopener" style="padding:5px 10px;font-size:13px">Mở ChatGPT</a>`;
   let h = `<div class="card"><h2>${title} <span class="tag ${b.tag[1]}">${b.tag[0]}</span>
@@ -917,13 +933,26 @@ const RUSH_SEC = 60, RUSH_ITEM = 7, RUSH_FAST = 3;   // giây cả ván · giây
 const RING = 2*Math.PI*36;
 // Từ giữ chỗ trong chunk (V-ing, sb, sth...) không cần nói ra
 const PH = new Set(["+","v","ing","ed","sb","sth","something","someone","somebody","n","adj","noun","verb","clause"]);
-const rushWords = c => [...new Set(normChunk(c.text).split(" ").filter(w=>w && !PH.has(w)))];
-// Khớp khi nói đủ các từ chính của chunk. Chunk ≤ 4 từ: đủ hết; dài hơn: thiếu tối đa 1 từ (máy nghe nhầm).
+const rushWords = c => normChunk(c.text).split(" ").filter(w=>w && !PH.has(w));
+function lev(a, b){
+  const d = Array.from({length:a.length+1}, (_,i)=>[i]); for(let j=1;j<=b.length;j++) d[0][j] = j;
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j] = Math.min(d[i-1][j]+1, d[i][j-1]+1, d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+  return d[a.length][b.length];
+}
+// Từ khớp khi giống hệt, hoặc máy nghe lệch 1 chữ (từ ≥ 5 ký tự) / 2 chữ (từ ≥ 8 ký tự)
+const rushSim = (w, x) => w===x || (w.length>=5 && Math.abs(w.length-x.length)<=1 && lev(w,x)<=1) || (w.length>=8 && Math.abs(w.length-x.length)<=2 && lev(w,x)<=2);
+// Khớp khi:
+// 1) nói đủ các từ của chunk (chunk > 4 từ: được thiếu 1 từ), hoặc
+// 2) nói liền một đoạn dài ≥ 70% chunk, vd chunk "However, the problem remained" mà bạn nói "the problem remained".
+// Chunk 1–3 từ phải nói đủ hết. Từ máy tách đôi ("all though") được ghép lại trước khi so.
 function rushMatch(c, said){
   const need = rushWords(c); if(!need.length) return false;
-  const have = new Set(normChunk(said).split(" "));
-  const miss = need.filter(w=>!have.has(w)).length;
-  return need.length<=4 ? miss===0 : miss<=1;
+  const sw = normChunk(said).split(" ").filter(Boolean), cand = sw.concat(sw.slice(1).map((w,i)=>sw[i]+w));
+  const hit = need.map(w=>cand.some(x=>rushSim(w, x)));
+  const miss = hit.filter(h=>!h).length;
+  if(need.length<=4 ? miss===0 : miss<=1) return true;
+  let run = 0, best = 0; hit.forEach(h=>{ run = h ? run+1 : 0; best = Math.max(best, run); });
+  return need.length>=4 && best >= Math.ceil(need.length*0.7);
 }
 // Chunk có nghĩa tiếng Việt. Ưu tiên: chunk cũ đến hạn → Chunk Bank tuần này → 🔴🟡 → còn lại
 function rushPool(){
@@ -1385,6 +1414,8 @@ function rFavs(){
 // ---------- Khởi động ----------
 let lastDay = TODAY();
 document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && TODAY()!==lastDay){ lastDay = TODAY(); revealed.clear(); render(); } });
+timerRestore();
 render();
+timerTick();
 </script>
 </body></html>
